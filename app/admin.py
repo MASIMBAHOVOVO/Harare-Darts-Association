@@ -1392,6 +1392,117 @@ def capture_trials(tournament_id):
     return render_template('capture_trials.html', tournament=tournament)
 
 
+@admin_bp.route('/fixture-secretary/capture-standard/<int:tournament_id>', methods=['GET', 'POST'])
+@role_required('fixture_secretary')
+def capture_standard(tournament_id):
+    """Capture simple structured results for standard tournaments (Men/Women)."""
+    from app.models import Tournament
+    tournament = Tournament.query.get_or_404(tournament_id)
+
+    if request.method == 'POST':
+        data = {}
+        for cat in ['men', 'women']:
+            cat_results = []
+            # Check for bracket-style inputs (8-player bracket)
+            if request.form.get(f'{cat}_r1_p1_name') is not None:
+                # Save bracket details
+                bracket = {}
+                # Round 1 players
+                for i in [1,2,3,4,5,6,7,8]:
+                    bracket[f'r1_p{i}_name'] = request.form.get(f'{cat}_r1_p{i}_name', '').strip()
+                    bracket[f'r1_p{i}_score'] = request.form.get(f'{cat}_r1_p{i}_score', '')
+                # Quarter finals winners
+                for i in [1,2,3,4]:
+                    bracket[f'r2_m{i}_name'] = request.form.get(f'{cat}_r2_m{i}_name', '').strip()
+                    bracket[f'r2_m{i}_score'] = request.form.get(f'{cat}_r2_m{i}_score', '')
+                # Semi finals winners (these are the final match players)
+                for i in [1,2]:
+                    bracket[f'r3_s{i}_name'] = request.form.get(f'{cat}_r3_s{i}_name', '').strip()
+                    bracket[f'r3_s{i}_score'] = request.form.get(f'{cat}_r3_s{i}_score', '')
+                # Set final_p1 and final_p2 based on r3_s1 and r3_s2 (for backwards compatibility)
+                bracket['final_p1_name'] = request.form.get(f'{cat}_r3_s1_name', '').strip()
+                bracket['final_p1_score'] = request.form.get(f'{cat}_r3_s1_score', '')
+                bracket['final_p2_name'] = request.form.get(f'{cat}_r3_s2_name', '').strip()
+                bracket['final_p2_score'] = request.form.get(f'{cat}_r3_s2_score', '')
+                # 3rd place match
+                bracket['third_place_p1_name'] = request.form.get(f'{cat}_third_place_p1_name', '').strip()
+                bracket['third_place_p1_score'] = request.form.get(f'{cat}_third_place_p1_score', '')
+                bracket['third_place_p2_name'] = request.form.get(f'{cat}_third_place_p2_name', '').strip()
+                bracket['third_place_p2_score'] = request.form.get(f'{cat}_third_place_p2_score', '')
+                # Determine 3rd place winner based on scores (for backwards compatibility)
+                try:
+                    tp1_score = int(bracket['third_place_p1_score'] or 0)
+                    tp2_score = int(bracket['third_place_p2_score'] or 0)
+                    if tp1_score > tp2_score:
+                        bracket['third_place_winner'] = bracket['third_place_p1_name']
+                    else:
+                        bracket['third_place_winner'] = bracket['third_place_p2_name']
+                except:
+                    bracket['third_place_winner'] = ''
+                
+                data[f'{cat}_bracket'] = bracket
+                
+                # map r1 positions to pos 1..8
+                slot_names = []
+                for i in [1,2,3,4,5,6,7,8]:
+                    key = f'{cat}_r1_p{i}_name'
+                    slot_names.append(request.form.get(key, '').strip())
+                # Build positions where non-empty names get sequential positions
+                pos = 1
+                for name in slot_names:
+                    if name:
+                        cat_results.append({'pos': pos, 'name': name})
+                        pos += 1
+                # also capture promoted winners/finalists if they exist (optional)
+                final1 = request.form.get(f'{cat}_final_p1_name','').strip()
+                final2 = request.form.get(f'{cat}_final_p2_name','').strip()
+                if final1 and final1 not in [c['name'] for c in cat_results]:
+                    cat_results.append({'pos': pos, 'name': final1}); pos += 1
+                if final2 and final2 not in [c['name'] for c in cat_results]:
+                    cat_results.append({'pos': pos, 'name': final2}); pos += 1
+            else:
+                positions = request.form.getlist(f'{cat}_pos[]')
+                names = request.form.getlist(f'{cat}_name[]')
+                for i in range(len(names)):
+                    if names[i].strip():
+                        try:
+                            pos_val = int(positions[i]) if positions[i] else i+1
+                        except (ValueError, TypeError):
+                            pos_val = i + 1
+                        cat_results.append({'pos': pos_val, 'name': names[i].strip()})
+            cat_results.sort(key=lambda x: x['pos'])
+            data[cat] = cat_results
+
+            # Capture summary fields separately so modal can display them
+            top180_name = request.form.get(f'{cat}_top_180_name', '').strip()
+            top180_value = request.form.get(f'{cat}_top_180_value', '')
+            top_closure_name = request.form.get(f'{cat}_top_closure_name', '').strip()
+            top_closure_value = request.form.get(f'{cat}_top_closure_value', '')
+
+            try:
+                top180_val = int(top180_value) if top180_value else 0
+            except (ValueError, TypeError):
+                top180_val = 0
+            try:
+                top_closure_val = int(top_closure_value) if top_closure_value else 0
+            except (ValueError, TypeError):
+                top_closure_val = 0
+
+            data[f'{cat}_summary'] = {
+                'top_180': {'name': top180_name, 'value': top180_val},
+                'top_closure': {'name': top_closure_name, 'value': top_closure_val}
+            }
+
+        tournament.results_data = json.dumps(data)
+        tournament.tournament_type = 'standard'
+        tournament.is_upcoming = False
+        db.session.commit()
+        flash(f'Results for "{tournament.name}" captured successfully.', 'success')
+        return redirect(url_for('admin.fixture_sec_dashboard', tab='tournaments'))
+
+    return render_template('capture_standard.html', tournament=tournament)
+
+
 @admin_bp.route('/fixture-secretary/clear-tournament-results/<int:tournament_id>', methods=['POST'])
 @role_required('fixture_secretary')
 def clear_tournament_results(tournament_id):

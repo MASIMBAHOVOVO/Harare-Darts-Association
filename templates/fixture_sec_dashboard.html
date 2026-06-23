@@ -635,7 +635,9 @@
                                         <i class="fas fa-edit"></i> {{ 'Edit Results' if not t.is_upcoming else 'Capture Trials' }}
                                     </a>
                                     {% else %}
-                                    <span class="text-muted small">Standard Capture (Coming Soon)</span>
+                                    <a href="{{ url_for('admin.capture_standard', tournament_id=t.id) }}" class="btn btn-outline btn-xs">
+                                        <i class="fas fa-edit"></i> {{ 'Edit Results' if not t.is_upcoming else 'Standard Capture' }}
+                                    </a>
                                     {% endif %}
 
                                     {% if not t.is_upcoming %}

@@ -636,7 +636,7 @@
                                     </a>
                                     {% else %}
                                     <a href="{{ url_for('admin.capture_standard', tournament_id=t.id) }}" class="btn btn-outline btn-xs">
-                                        <i class="fas fa-edit"></i> {{ 'Edit Results' if not t.is_upcoming else 'Standard Capture' }}
+                                        <i class="fas fa-edit"></i> {{ 'Edit Results' if not t.is_upcoming else ('Capture Doubles' if t.tournament_type == 'doubles' else 'Standard Capture') }}
                                     </a>
                                     {% endif %}
 

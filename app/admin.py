@@ -1395,7 +1395,7 @@ def capture_trials(tournament_id):
 @admin_bp.route('/fixture-secretary/capture-standard/<int:tournament_id>', methods=['GET', 'POST'])
 @role_required('fixture_secretary')
 def capture_standard(tournament_id):
-    """Capture simple structured results for standard tournaments (Men/Women)."""
+    """Capture structured bracket results for standard-style tournaments."""
     from app.models import Tournament
     tournament = Tournament.query.get_or_404(tournament_id)
 
@@ -1494,13 +1494,15 @@ def capture_standard(tournament_id):
             }
 
         tournament.results_data = json.dumps(data)
-        tournament.tournament_type = 'standard'
+        tournament.tournament_type = tournament.tournament_type or 'standard'
+        tournament.is_trials = False
         tournament.is_upcoming = False
         db.session.commit()
         flash(f'Results for "{tournament.name}" captured successfully.', 'success')
         return redirect(url_for('admin.fixture_sec_dashboard', tab='tournaments'))
 
-    return render_template('capture_standard.html', tournament=tournament)
+    template = 'capture_doubles.html' if tournament.tournament_type == 'doubles' else 'capture_standard.html'
+    return render_template(template, tournament=tournament)
 
 
 @admin_bp.route('/fixture-secretary/clear-tournament-results/<int:tournament_id>', methods=['POST'])

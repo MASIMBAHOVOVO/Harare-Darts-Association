@@ -21,6 +21,7 @@
                      data-results="{{ tournament.results or '' }}"
                      data-results-data='{{ tournament.results_data|safe if tournament.results_data else "" }}'
                      data-is-trials="{{ 'true' if tournament.is_trials else 'false' }}"
+                     data-tournament-type="{{ tournament.tournament_type or 'standard' }}"
                      data-description="{{ tournament.description or '' }}">
                     
                     <div class="tournament-badge">
@@ -525,6 +526,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const resultsData = JSON.parse(resultsDataStr);
                     console.log('Parsed successfully:', resultsData);
                     const isTrials = data.isTrials === 'true';
+                    const tournamentType = data.tournamentType || 'standard';
                     
                     if (isTrials) {
                         const categories = {
@@ -556,11 +558,17 @@ document.addEventListener('DOMContentLoaded', function() {
                             showCategory(firstCat, resultsData, categories, data.isTrials);
                         }
                     } else {
-                        // Standard tournament - show bracket if available and a simpler view
+                        // Standard/Doubles tournament - show bracket if available and a simpler view
                         document.getElementById('modal-category-tabs').style.display = 'none';
                         
                         let html = '';
                         
+                        function formatBracketName(name) {
+                            if (!name) return '—';
+                            const safe = String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                            return tournamentType === 'doubles' ? safe.replace(/\n/g, '<br>') : safe;
+                        }
+
                         // Function to render a single category bracket
                         function renderCategoryBracket(catId, catName) {
                             const bracket = resultsData[catId + '_bracket'];
@@ -633,9 +641,43 @@ document.addEventListener('DOMContentLoaded', function() {
                                 thirdPlaceWinner = bracket.third_place_winner || '';
                             }
                             
+                            const isDoublesBracket = tournamentType === 'doubles';
+                            const firstRoundHeight = isDoublesBracket ? '56px' : '30px';
+                            const winnerNodeHeight = isDoublesBracket ? '44px' : '30px';
+                            const qfTop1 = isDoublesBracket ? 48 : 55;
+                            const qfTop2 = isDoublesBracket ? 238 : 245;
+                            const sfTop = isDoublesBracket ? 78 : 85;
+                            const placementTop = isDoublesBracket ? 58 : 70;
+                            const thirdPlaceTop = isDoublesBracket ? 198 : 205;
+                            const thirdPlacementTop = isDoublesBracket ? 178 : 190;
+                            const placementMinHeight = isDoublesBracket ? 'min-height: 78px;' : '';
+                            const pairNameStyle = isDoublesBracket ? 'font-size: 0.78rem; line-height: 1.25; font-weight: 700; white-space: normal; overflow-wrap: anywhere;' : '';
+
+                            function matchStyle(left, top, width, height, extra = '') {
+                                return `position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; display: flex; align-items: center; gap: 6px; height: ${height}; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1; ${extra}`;
+                            }
+
+                            function nameStyle(side = 'left') {
+                                return `flex: 1; min-width: 0; ${side === 'right' ? 'text-align: right;' : ''} ${pairNameStyle}`;
+                            }
+
+                            function scoreStyle(color = 'var(--accent-gold)') {
+                                return `font-weight: bold; color: ${color}; width: 32px; flex: 0 0 32px; text-align: center;`;
+                            }
+
+                            function renderMatch(left, top, width, height, name, score, side = 'left') {
+                                const nameHtml = `<span style="${nameStyle(side)}">${formatBracketName(name)}</span>`;
+                                const scoreHtml = `<span style="${scoreStyle()}">${score || ''}</span>`;
+                                return `<div class="bracket-match" style="${matchStyle(left, top, width, height)}">${side === 'right' ? scoreHtml + nameHtml : nameHtml + scoreHtml}</div>`;
+                            }
+
+                            function renderPlacementMatch(left, top, width, name, score, label, color) {
+                                return `<div class="bracket-match" style="position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; ${placementMinHeight} background: rgba(11, 61, 46, 0.55); border: 2px solid ${color}; border-radius: var(--radius-sm); padding: 4px 6px; box-shadow: 0 0 10px ${color}; z-index: 1; text-align: center;"><span style="font-size: 0.7rem; color: ${color}; text-transform: uppercase; font-weight: bold;">${label}</span><span style="font-weight: bold; min-width: 0; ${pairNameStyle}">${formatBracketName(name)}</span><span style="font-weight: bold; color: ${color};">${score || ''}</span></div>`;
+                            }
+
                             let bracketHtml = `<div style="margin-bottom: 2rem; overflow-x: auto; padding: 0.5rem;"><h4 style="color: var(--accent-gold); margin-bottom: 1rem; text-transform: uppercase;">${catName}</h4>`;
                             bracketHtml += '<div style="position: relative; width: 1200px; height: 450px; margin: 0 auto;">';
-                            
+
                             // SVG connectors
                             bracketHtml += `
                             <svg viewBox="0 0 1200 450" preserveAspectRatio="xMidYMid meet" style="position:absolute; inset:0; width:100%; height:100%;">
@@ -654,77 +696,80 @@ document.addEventListener('DOMContentLoaded', function() {
                                     <path d="M580 100 H620" />
                                     <!-- 3rd place match horizontal connector -->
                                     <path d="M580 220 H620" />
+                                    <!-- Semi-finals to 3rd place match connectors -->
+                                    <path d="M580 115 H580 V205" />
+                                    <path d="M620 115 H620 V205" />
                                 </g>
                             </svg>`;
-                            
+
                             // Left side first round (position absolute, exact coordinates)
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 20px; top: 15px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${r1p1 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p1s || ''}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 20px; top: 95px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${r1p2 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p2s || ''}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 20px; top: 205px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${r1p3 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p3s || ''}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 20px; top: 285px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${r1p4 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p4s || ''}</span></div>`;
-                            
+                            bracketHtml += renderMatch(20, 15, 180, firstRoundHeight, r1p1, r1p1s);
+                            bracketHtml += renderMatch(20, 95, 180, firstRoundHeight, r1p2, r1p2s);
+                            bracketHtml += renderMatch(20, 205, 180, firstRoundHeight, r1p3, r1p3s);
+                            bracketHtml += renderMatch(20, 285, 180, firstRoundHeight, r1p4, r1p4s);
+
                             // Left quarter finals
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 240px; top: 55px; width: 160px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${qf1 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${qf1s || ''}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 240px; top: 245px; width: 160px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${qf2 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${qf2s || ''}</span></div>`;
-                            
+                            bracketHtml += renderMatch(240, qfTop1, 160, winnerNodeHeight, qf1, qf1s);
+                            bracketHtml += renderMatch(240, qfTop2, 160, winnerNodeHeight, qf2, qf2s);
+
                             // Semi finals (FINAL MATCH)
                             const isSf1Winner = sf1 === winner;
                             const isSf2Winner = sf2 === winner;
                             const isSf1FinalLoser = sf1 === finalLoser;
                             const isSf2FinalLoser = sf2 === finalLoser;
-                            
+
                             // Left semi-final box (could be winner or 2nd)
                             if (isSf1Winner) {
-                                bracketHtml += `<div class="bracket-match" style="position: absolute; left: 440px; top: 70px; width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(11, 61, 46, 0.55); border: 2px solid #FFD700; border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: 0 0 10px #FFD700; z-index: 1;"><span style="font-size: 0.7rem; color: #FFD700; text-transform: uppercase; font-weight: bold;">WINNER</span><span style="font-weight: bold;">${sf1 || '—'}</span><span style="font-weight: bold; color: #FFD700;">${sf1s || ''}</span></div>`;
+                                bracketHtml += renderPlacementMatch(440, placementTop, 140, sf1, sf1s, 'WINNER', '#FFD700');
                             } else if (isSf1FinalLoser) {
-                                bracketHtml += `<div class="bracket-match" style="position: absolute; left: 440px; top: 70px; width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(11, 61, 46, 0.55); border: 2px solid #C0C0C0; border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: 0 0 10px #C0C0C0; z-index: 1;"><span style="font-size: 0.7rem; color: #C0C0C0; text-transform: uppercase; font-weight: bold;">2ND PLACE</span><span style="font-weight: bold;">${sf1 || '—'}</span><span style="font-weight: bold; color: #C0C0C0;">${sf1s || ''}</span></div>`;
+                                bracketHtml += renderPlacementMatch(440, placementTop, 140, sf1, sf1s, '2ND PLACE', '#C0C0C0');
                             } else {
-                                bracketHtml += `<div class="bracket-match" style="position: absolute; left: 440px; top: 85px; width: 140px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${sf1 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${sf1s || ''}</span></div>`;
+                                bracketHtml += renderMatch(440, sfTop, 140, winnerNodeHeight, sf1, sf1s);
                             }
-                            
+
                             // Right semi-final box (could be winner or 2nd)
                             if (isSf2Winner) {
-                                bracketHtml += `<div class="bracket-match" style="position: absolute; left: 620px; top: 70px; width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(11, 61, 46, 0.55); border: 2px solid #FFD700; border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: 0 0 10px #FFD700; z-index: 1;"><span style="font-size: 0.7rem; color: #FFD700; text-transform: uppercase; font-weight: bold;">WINNER</span><span style="font-weight: bold;">${sf2 || '—'}</span><span style="font-weight: bold; color: #FFD700;">${sf2s || ''}</span></div>`;
+                                bracketHtml += renderPlacementMatch(620, placementTop, 140, sf2, sf2s, 'WINNER', '#FFD700');
                             } else if (isSf2FinalLoser) {
-                                bracketHtml += `<div class="bracket-match" style="position: absolute; left: 620px; top: 70px; width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(11, 61, 46, 0.55); border: 2px solid #C0C0C0; border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: 0 0 10px #C0C0C0; z-index: 1;"><span style="font-size: 0.7rem; color: #C0C0C0; text-transform: uppercase; font-weight: bold;">2ND PLACE</span><span style="font-weight: bold;">${sf2 || '—'}</span><span style="font-weight: bold; color: #C0C0C0;">${sf2s || ''}</span></div>`;
+                                bracketHtml += renderPlacementMatch(620, placementTop, 140, sf2, sf2s, '2ND PLACE', '#C0C0C0');
                             } else {
-                                bracketHtml += `<div class="bracket-match" style="position: absolute; left: 620px; top: 85px; width: 140px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${sf2s || ''}</span><span style="flex:1; text-align: right;">${sf2 || '—'}</span></div>`;
+                                bracketHtml += renderMatch(620, sfTop, 140, winnerNodeHeight, sf2, sf2s, 'right');
                             }
-                            
+
                             // FINAL label
                             bracketHtml += `<div style="position:absolute; left:525px; top:40px; width:150px; text-align:center; font-size:0.75rem; color:var(--accent-gold); text-transform:uppercase; font-weight:bold;">FINAL</div>`;
-                            
+
                             // 3RD & 4TH label
                             bracketHtml += `<div style="position:absolute; left:525px; top:160px; width:150px; text-align:center; font-size:0.75rem; color:#CD7F32; text-transform:uppercase; font-weight:bold;">3RD & 4TH</div>`;
-                            
+
                             // 3rd Place Match boxes
                             const is3p1Winner = thirdPlaceP1 === thirdPlaceWinner;
                             const is3p2Winner = thirdPlaceP2 === thirdPlaceWinner;
                             if (thirdPlaceP1) {
                                 if (is3p1Winner) {
-                                    bracketHtml += `<div class="bracket-match" style="position: absolute; left: 440px; top: 190px; width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(11, 61, 46, 0.55); border: 2px solid #CD7F32; border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: 0 0 10px #CD7F32; z-index: 1;"><span style="font-size: 0.7rem; color: #CD7F32; text-transform: uppercase; font-weight: bold;">3RD PLACE</span><span style="font-weight: bold;">${thirdPlaceP1 || '—'}</span><span style="font-weight: bold; color: #CD7F32;">${thirdPlaceP1Score || ''}</span></div>`;
+                                    bracketHtml += renderPlacementMatch(440, thirdPlacementTop, 140, thirdPlaceP1, thirdPlaceP1Score, '3RD PLACE', '#CD7F32');
                                 } else {
-                                    bracketHtml += `<div class="bracket-match" style="position: absolute; left: 440px; top: 205px; width: 140px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="flex:1;">${thirdPlaceP1 || '—'}</span><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${thirdPlaceP1Score || ''}</span></div>`;
+                                    bracketHtml += renderMatch(440, thirdPlaceTop, 140, winnerNodeHeight, thirdPlaceP1, thirdPlaceP1Score);
                                 }
                             }
                             if (thirdPlaceP2) {
                                 if (is3p2Winner) {
-                                    bracketHtml += `<div class="bracket-match" style="position: absolute; left: 620px; top: 190px; width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(11, 61, 46, 0.55); border: 2px solid #CD7F32; border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: 0 0 10px #CD7F32; z-index: 1;"><span style="font-size: 0.7rem; color: #CD7F32; text-transform: uppercase; font-weight: bold;">3RD PLACE</span><span style="font-weight: bold;">${thirdPlaceP2 || '—'}</span><span style="font-weight: bold; color: #CD7F32;">${thirdPlaceP2Score || ''}</span></div>`;
+                                    bracketHtml += renderPlacementMatch(620, thirdPlacementTop, 140, thirdPlaceP2, thirdPlaceP2Score, '3RD PLACE', '#CD7F32');
                                 } else {
-                                    bracketHtml += `<div class="bracket-match" style="position: absolute; left: 620px; top: 205px; width: 140px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${thirdPlaceP2Score || ''}</span><span style="flex:1; text-align: right;">${thirdPlaceP2 || '—'}</span></div>`;
+                                    bracketHtml += renderMatch(620, thirdPlaceTop, 140, winnerNodeHeight, thirdPlaceP2, thirdPlaceP2Score, 'right');
                                 }
                             }
-                            
+
                             // Right quarter finals
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 800px; top: 55px; width: 160px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${qf3s || ''}</span><span style="flex:1; text-align: right;">${qf3 || '—'}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 800px; top: 245px; width: 160px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${qf4s || ''}</span><span style="flex:1; text-align: right;">${qf4 || '—'}</span></div>`;
-                            
+                            bracketHtml += renderMatch(800, qfTop1, 160, winnerNodeHeight, qf3, qf3s, 'right');
+                            bracketHtml += renderMatch(800, qfTop2, 160, winnerNodeHeight, qf4, qf4s, 'right');
+
                             // Right side first round
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 1000px; top: 15px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p5s || ''}</span><span style="flex:1; text-align: right;">${r1p5 || '—'}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 1000px; top: 95px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p6s || ''}</span><span style="flex:1; text-align: right;">${r1p6 || '—'}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 1000px; top: 205px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p7s || ''}</span><span style="flex:1; text-align: right;">${r1p7 || '—'}</span></div>`;
-                            bracketHtml += `<div class="bracket-match" style="position: absolute; left: 1000px; top: 285px; width: 180px; display: flex; align-items: center; gap: 6px; height: 30px; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1;"><span style="font-weight: bold; color: var(--accent-gold); width: 32px; text-align: center;">${r1p8s || ''}</span><span style="flex:1; text-align: right;">${r1p8 || '—'}</span></div>`;
-                            
+                            bracketHtml += renderMatch(1000, 15, 180, firstRoundHeight, r1p5, r1p5s, 'right');
+                            bracketHtml += renderMatch(1000, 95, 180, firstRoundHeight, r1p6, r1p6s, 'right');
+                            bracketHtml += renderMatch(1000, 205, 180, firstRoundHeight, r1p7, r1p7s, 'right');
+                            bracketHtml += renderMatch(1000, 285, 180, firstRoundHeight, r1p8, r1p8s, 'right');
+
                             bracketHtml += '</div>';
                             bracketHtml += '</div>';
                             
@@ -732,8 +777,8 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         
                         // Show Men's and Women's brackets
-                        html += renderCategoryBracket('men', 'Men');
-                        html += renderCategoryBracket('women', 'Women');
+                        html += renderCategoryBracket('men', tournamentType === 'doubles' ? "Men's Doubles" : 'Men');
+                        html += renderCategoryBracket('women', tournamentType === 'doubles' ? "Women's Doubles" : 'Women');
                         
                         // Show category summary
                         if (resultsData['men_summary'] || resultsData['women_summary']) {
@@ -888,10 +933,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     const r1p8 = bracket?.r1_p8_name || (playersSorted[7]?.name);
                     
                     if (r1p1 || r1p2) {
-                        bracketHtml += `<div class="bracket-match"><span>${r1p1 || '—'}</span><span style="opacity:0.6">vs</span><span>${r1p2 || '—'}</span></div>`;
+                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p1)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p2)}</span></div>`;
                     }
                     if (r1p3 || r1p4) {
-                        bracketHtml += `<div class="bracket-match"><span>${r1p3 || '—'}</span><span style="opacity:0.6">vs</span><span>${r1p4 || '—'}</span></div>`;
+                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p3)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p4)}</span></div>`;
                     }
                     bracketHtml += '</div>';
                     
@@ -946,10 +991,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     // Right side first round
                     bracketHtml += '<div class="bracket-column">';
                     if (r1p5 || r1p6) {
-                        bracketHtml += `<div class="bracket-match"><span>${r1p5 || '—'}</span><span style="opacity:0.6">vs</span><span>${r1p6 || '—'}</span></div>`;
+                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p5)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p6)}</span></div>`;
                     }
                     if (r1p7 || r1p8) {
-                        bracketHtml += `<div class="bracket-match"><span>${r1p7 || '—'}</span><span style="opacity:0.6">vs</span><span>${r1p8 || '—'}</span></div>`;
+                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p7)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p8)}</span></div>`;
                     }
                     bracketHtml += '</div>';
                     
@@ -970,7 +1015,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                 `;
 
-                resultsContent.innerHTML = html + bracketHtml + statsHtml;
+                resultsContent.innerHTML = html + bracketHtml + (isTrials === 'true' ? '' : statsHtml);
                 } catch (e) {
                     console.error('Error in showCategory:', e);
                     resultsContent.textContent = "Error loading results for this category: " + e.message;

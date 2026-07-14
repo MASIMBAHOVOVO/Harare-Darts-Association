@@ -1403,73 +1403,155 @@ def capture_standard(tournament_id):
         data = {}
         for cat in ['men', 'women']:
             cat_results = []
-            # Check for bracket-style inputs (8-player bracket)
-            if request.form.get(f'{cat}_r1_p1_name') is not None:
+            # Check for bracket-style inputs (8-player/doubles bracket) with actual data
+            has_bracket_data = False
+            for i in [1,2,3,4,5,6,7,8]:
+                if (request.form.get(f'{cat}_r1_p{i}_name', '').strip() or 
+                    request.form.get(f'{cat}_r1_p{i}_name1', '').strip() or 
+                    request.form.get(f'{cat}_r1_p{i}_name2', '').strip()):
+                    has_bracket_data = True
+                    break
+            if has_bracket_data:
                 # Save bracket details
                 bracket = {}
-                # Round 1 players
+                # Round 1 players/pairs
                 for i in [1,2,3,4,5,6,7,8]:
-                    bracket[f'r1_p{i}_name'] = request.form.get(f'{cat}_r1_p{i}_name', '').strip()
-                    bracket[f'r1_p{i}_score'] = request.form.get(f'{cat}_r1_p{i}_score', '')
+                    single_name = request.form.get(f'{cat}_r1_p{i}_name', '').strip()
+                    name1 = request.form.get(f'{cat}_r1_p{i}_name1', '').strip()
+                    name2 = request.form.get(f'{cat}_r1_p{i}_name2', '').strip()
+                    score = request.form.get(f'{cat}_r1_p{i}_score', '')
+                    bracket[f'r1_p{i}_name1'] = name1
+                    bracket[f'r1_p{i}_name2'] = name2
+                    bracket[f'r1_p{i}_score'] = score
+                    if name1 and name2:
+                        bracket[f'r1_p{i}_name'] = f'{name1} & {name2}'
+                    elif single_name:
+                        bracket[f'r1_p{i}_name'] = single_name
+                    else:
+                        bracket[f'r1_p{i}_name'] = name1 or name2 or ''
                 # Quarter finals winners
                 for i in [1,2,3,4]:
-                    bracket[f'r2_m{i}_name'] = request.form.get(f'{cat}_r2_m{i}_name', '').strip()
-                    bracket[f'r2_m{i}_score'] = request.form.get(f'{cat}_r2_m{i}_score', '')
+                    single_name = request.form.get(f'{cat}_r2_m{i}_name', '').strip()
+                    name1 = request.form.get(f'{cat}_r2_m{i}_name1', '').strip()
+                    name2 = request.form.get(f'{cat}_r2_m{i}_name2', '').strip()
+                    score = request.form.get(f'{cat}_r2_m{i}_score', '')
+                    bracket[f'r2_m{i}_name1'] = name1
+                    bracket[f'r2_m{i}_name2'] = name2
+                    bracket[f'r2_m{i}_score'] = score
+                    if name1 and name2:
+                        bracket[f'r2_m{i}_name'] = f'{name1} & {name2}'
+                    elif single_name:
+                        bracket[f'r2_m{i}_name'] = single_name
+                    else:
+                        bracket[f'r2_m{i}_name'] = name1 or name2 or ''
                 # Semi finals winners (these are the final match players)
                 for i in [1,2]:
-                    bracket[f'r3_s{i}_name'] = request.form.get(f'{cat}_r3_s{i}_name', '').strip()
-                    bracket[f'r3_s{i}_score'] = request.form.get(f'{cat}_r3_s{i}_score', '')
+                    single_name = request.form.get(f'{cat}_r3_s{i}_name', '').strip()
+                    name1 = request.form.get(f'{cat}_r3_s{i}_name1', '').strip()
+                    name2 = request.form.get(f'{cat}_r3_s{i}_name2', '').strip()
+                    score = request.form.get(f'{cat}_r3_s{i}_score', '')
+                    bracket[f'r3_s{i}_name1'] = name1
+                    bracket[f'r3_s{i}_name2'] = name2
+                    bracket[f'r3_s{i}_score'] = score
+                    if name1 and name2:
+                        bracket[f'r3_s{i}_name'] = f'{name1} & {name2}'
+                    elif single_name:
+                        bracket[f'r3_s{i}_name'] = single_name
+                    else:
+                        bracket[f'r3_s{i}_name'] = name1 or name2 or ''
                 # Set final_p1 and final_p2 based on r3_s1 and r3_s2 (for backwards compatibility)
-                bracket['final_p1_name'] = request.form.get(f'{cat}_r3_s1_name', '').strip()
+                bracket['final_p1_name1'] = request.form.get(f'{cat}_r3_s1_name1', '').strip()
+                bracket['final_p1_name2'] = request.form.get(f'{cat}_r3_s1_name2', '').strip()
                 bracket['final_p1_score'] = request.form.get(f'{cat}_r3_s1_score', '')
-                bracket['final_p2_name'] = request.form.get(f'{cat}_r3_s2_name', '').strip()
+                bracket['final_p2_name1'] = request.form.get(f'{cat}_r3_s2_name1', '').strip()
+                bracket['final_p2_name2'] = request.form.get(f'{cat}_r3_s2_name2', '').strip()
                 bracket['final_p2_score'] = request.form.get(f'{cat}_r3_s2_score', '')
+                bracket['final_p1_name'] = bracket['r3_s1_name']
+                bracket['final_p2_name'] = bracket['r3_s2_name']
                 # 3rd place match
-                bracket['third_place_p1_name'] = request.form.get(f'{cat}_third_place_p1_name', '').strip()
-                bracket['third_place_p1_score'] = request.form.get(f'{cat}_third_place_p1_score', '')
-                bracket['third_place_p2_name'] = request.form.get(f'{cat}_third_place_p2_name', '').strip()
-                bracket['third_place_p2_score'] = request.form.get(f'{cat}_third_place_p2_score', '')
-                # Determine 3rd place winner based on scores (for backwards compatibility)
+                tp1_single_name = request.form.get(f'{cat}_third_place_p1_name', '').strip()
+                tp1_name1 = request.form.get(f'{cat}_third_place_p1_name1', '').strip()
+                tp1_name2 = request.form.get(f'{cat}_third_place_p1_name2', '').strip()
+                tp1_score = request.form.get(f'{cat}_third_place_p1_score', '')
+                tp2_single_name = request.form.get(f'{cat}_third_place_p2_name', '').strip()
+                tp2_name1 = request.form.get(f'{cat}_third_place_p2_name1', '').strip()
+                tp2_name2 = request.form.get(f'{cat}_third_place_p2_name2', '').strip()
+                tp2_score = request.form.get(f'{cat}_third_place_p2_score', '')
+                bracket['third_place_p1_name1'] = tp1_name1
+                bracket['third_place_p1_name2'] = tp1_name2
+                bracket['third_place_p1_score'] = tp1_score
+                bracket['third_place_p2_name1'] = tp2_name1
+                bracket['third_place_p2_name2'] = tp2_name2
+                bracket['third_place_p2_score'] = tp2_score
+                if tp1_name1 and tp1_name2:
+                    bracket['third_place_p1_name'] = f'{tp1_name1} & {tp1_name2}'
+                elif tp1_single_name:
+                    bracket['third_place_p1_name'] = tp1_single_name
+                else:
+                    bracket['third_place_p1_name'] = tp1_name1 or tp1_name2 or ''
+                if tp2_name1 and tp2_name2:
+                    bracket['third_place_p2_name'] = f'{tp2_name1} & {tp2_name2}'
+                elif tp2_single_name:
+                    bracket['third_place_p2_name'] = tp2_single_name
+                else:
+                    bracket['third_place_p2_name'] = tp2_name1 or tp2_name2 or ''
+                # Determine 3rd place winner based on scores
                 try:
-                    tp1_score = int(bracket['third_place_p1_score'] or 0)
-                    tp2_score = int(bracket['third_place_p2_score'] or 0)
-                    if tp1_score > tp2_score:
+                    tp1_score_int = int(tp1_score or 0)
+                    tp2_score_int = int(tp2_score or 0)
+                    if tp1_score_int > tp2_score_int:
                         bracket['third_place_winner'] = bracket['third_place_p1_name']
+                        bracket['third_place_winner1'] = tp1_name1
+                        bracket['third_place_winner2'] = tp1_name2
                     else:
                         bracket['third_place_winner'] = bracket['third_place_p2_name']
+                        bracket['third_place_winner1'] = tp2_name1
+                        bracket['third_place_winner2'] = tp2_name2
                 except:
                     bracket['third_place_winner'] = ''
+                    bracket['third_place_winner1'] = ''
+                    bracket['third_place_winner2'] = ''
                 
                 data[f'{cat}_bracket'] = bracket
                 
-                # map r1 positions to pos 1..8
-                slot_names = []
-                for i in [1,2,3,4,5,6,7,8]:
-                    key = f'{cat}_r1_p{i}_name'
-                    slot_names.append(request.form.get(key, '').strip())
-                # Build positions where non-empty names get sequential positions
-                pos = 1
-                for name in slot_names:
-                    if name:
-                        cat_results.append({'pos': pos, 'name': name})
-                        pos += 1
-                # also capture promoted winners/finalists if they exist (optional)
-                final1 = request.form.get(f'{cat}_final_p1_name','').strip()
-                final2 = request.form.get(f'{cat}_final_p2_name','').strip()
-                if final1 and final1 not in [c['name'] for c in cat_results]:
-                    cat_results.append({'pos': pos, 'name': final1}); pos += 1
-                if final2 and final2 not in [c['name'] for c in cat_results]:
-                    cat_results.append({'pos': pos, 'name': final2}); pos += 1
+                # Don't add fallback table data when we have a bracket
             else:
                 positions = request.form.getlist(f'{cat}_pos[]')
                 names = request.form.getlist(f'{cat}_name[]')
-                for i in range(len(names)):
-                    if names[i].strip():
+                names1 = request.form.getlist(f'{cat}_name1[]')
+                names2 = request.form.getlist(f'{cat}_name2[]')
+                one_eighties = request.form.getlist(f'{cat}_one_eighties[]')
+                closures = request.form.getlist(f'{cat}_closures[]')
+                points = request.form.getlist(f'{cat}_points[]')
+                max_len = max(len(names), len(names1), len(names2))
+                for i in range(max_len):
+                    name = names[i].strip() if i < len(names) else ''
+                    name1 = names1[i].strip() if i < len(names1) else ''
+                    name2 = names2[i].strip() if i < len(names2) else ''
+                    if name or name1 or name2:
+                        if name1 and name2:
+                            full_name = f'{name1} & {name2}'
+                        elif name:
+                            full_name = name
+                        else:
+                            full_name = name1 or name2 or ''
                         try:
-                            pos_val = int(positions[i]) if positions[i] else i+1
+                            pos_val = int(positions[i]) if (i < len(positions) and positions[i]) else i+1
+                            one_eighty_val = int(one_eighties[i]) if (i < len(one_eighties) and one_eighties[i]) else 0
+                            points_val = int(points[i]) if (i < len(points) and points[i]) else 0
                         except (ValueError, TypeError):
                             pos_val = i + 1
-                        cat_results.append({'pos': pos_val, 'name': names[i].strip()})
+                            one_eighty_val = 0
+                            points_val = 0
+                        cat_results.append({
+                            'pos': pos_val,
+                            'name': full_name,
+                            'name1': name1,
+                            'name2': name2,
+                            'one_eighties': one_eighty_val,
+                            'closures': closures[i].strip() if i < len(closures) else '',
+                            'points': points_val
+                        })
             cat_results.sort(key=lambda x: x['pos'])
             data[cat] = cat_results
 
@@ -1494,7 +1576,7 @@ def capture_standard(tournament_id):
             }
 
         tournament.results_data = json.dumps(data)
-        tournament.tournament_type = tournament.tournament_type or 'standard'
+        tournament.tournament_type = tournament.tournament_type or ('doubles' if request.form.get('men_r1_p1_name1') is not None else 'standard')
         tournament.is_trials = False
         tournament.is_upcoming = False
         db.session.commit()

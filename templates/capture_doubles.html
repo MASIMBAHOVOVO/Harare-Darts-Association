@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Capture Doubles Results - {{ tournament.name }}{% endblock %}
+{% block title %}Capture Results - {{ tournament.name }}{% endblock %}
 
 {% block content %}
 <style>
@@ -51,11 +51,12 @@
         display: flex;
         align-items: center;
         gap: 6px;
-        height: 30px;
+        height: auto;
+        min-height: 45px;
         background: rgba(11, 61, 46, 0.55);
         border: 1px solid var(--border-gold);
         border-radius: var(--radius-sm);
-        padding: 2px 6px;
+        padding: 4px 6px;
         box-shadow: var(--shadow-sm);
         transition: var(--transition);
     }
@@ -66,24 +67,29 @@
         background: rgba(19, 46, 35, 0.85);
     }
 
-    .bracket-match-node input[type="text"] {
+    .bracket-match-node .pair-inputs {
         flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .bracket-match-node .pair-inputs input[type="text"] {
         background: transparent;
         border: none;
         color: var(--text-primary);
-        font-size: 0.85rem;
+        font-size: 0.75rem;
         font-weight: 500;
-        height: 100%;
         padding: 0;
         min-width: 0;
     }
 
-    .bracket-match-node input[type="text"]::placeholder {
+    .bracket-match-node .pair-inputs input[type="text"]::placeholder {
         color: var(--text-muted);
         opacity: 0.65;
     }
 
-    .bracket-match-node input[type="text"]:focus {
+    .bracket-match-node .pair-inputs input[type="text"]:focus {
         outline: none;
     }
 
@@ -112,62 +118,11 @@
         border-color: var(--accent-gold);
         background: var(--dark-bg);
     }
-
-    .bracket-match-node.pair-entry {
-        height: 56px;
-        align-items: center;
-    }
-
-    .pair-name-fields {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        min-width: 0;
-    }
-
-    .pair-name-fields input[type="text"] {
-        height: 22px;
-        border-bottom: 1px solid rgba(197, 161, 59, 0.14);
-        font-size: 0.78rem;
-    }
-
-    .pair-name-fields input[type="text"]:last-child {
-        border-bottom: none;
-    }
-
-    .bracket-match-node.pair-winner-node {
-        height: 44px;
-    }
-
-    .bracket-match-node textarea.bracket-input {
-        flex: 1;
-        height: 38px;
-        min-width: 0;
-        resize: none;
-        overflow: hidden;
-        background: transparent;
-        border: none;
-        color: var(--text-primary);
-        font-size: 0.78rem;
-        font-weight: 600;
-        line-height: 1.25;
-        padding: 3px 0;
-    }
-
-    .bracket-match-node textarea.bracket-input::placeholder {
-        color: var(--text-muted);
-        opacity: 0.65;
-    }
-
-    .bracket-match-node textarea.bracket-input:focus {
-        outline: none;
-    }
 </style>
 
 <section class="page-header">
     <div class="container">
-        <h1 class="page-title"><i class="fas fa-trophy"></i> Capture Doubles Tournament Results</h1>
+        <h1 class="page-title"><i class="fas fa-trophy"></i> Capture Tournament Results</h1>
         <p class="page-subtitle">{{ tournament.name }} — {{ tournament.date.strftime('%d %b %Y') }}</p>
     </div>
 </section>
@@ -176,196 +131,297 @@
     <div class="container">
         <form method="POST" id="doubles-form">
             {% set categories = [
-            ('men', 'FINAL DOUBLES RESULTS FOR MEN', 8),
-            ('women', 'FINAL DOUBLES RESULTS FOR WOMEN', 6)
+            ('men', 'FINAL RESULTS FOR MEN', 8),
+            ('women', 'FINAL RESULTS FOR WOMEN', 6)
             ] %}
 
             {% for cat_id, cat_name, qual_count in categories %}
-            <div class="dashboard-card" style="margin-bottom: 2rem;">
-                <h3 class="sub-title" style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="dashboard-card" style="margin-bottom: 2rem;" data-category="{{ cat_id }}">
+                <h3 class="sub-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
                     <span><i class="fas fa-users"></i> {{ cat_name }}</span>
-                    <small class="text-muted" style="font-size: 0.8rem;">Top {{ qual_count }} Qualify</small>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <small class="text-muted" style="font-size: 0.8rem;">Top {{ qual_count }} {{ 'Exceptional' if cat_id == 'women' else 'Qualify' }}</small>
+                        <div style="display: flex; gap: 0.25rem;">
+                            <button type="button" class="btn btn-outline btn-sm format-toggle" data-cat="{{ cat_id }}" data-format="bracket" onclick="setFormat('{{ cat_id }}', 'bracket')">
+                                <i class="fas fa-sitemap"></i> Bracket
+                            </button>
+                            <button type="button" class="btn btn-outline btn-sm format-toggle" data-cat="{{ cat_id }}" data-format="table" onclick="setFormat('{{ cat_id }}', 'table')">
+                                <i class="fas fa-table"></i> Table
+                            </button>
+                        </div>
+                    </div>
                 </h3>
 
-                <div class="bracket-scroll-wrapper">
-                    <div class="bracket-capture">
-                        <!-- SVG connector background -->
-                        <svg viewBox="0 0 1200 450" preserveAspectRatio="xMidYMid meet"
-                            style="position:absolute; inset:0; width:100%; height:100%;">
-                            <g stroke="rgba(197, 161, 59, 0.22)" stroke-width="2" fill="none">
-                                <!-- Left: Row 1 to Row 2 -->
-                                <path d="M200 30 H220 V110 M200 110 H220 M220 70 H240" />
-                                <path d="M200 220 H220 V300 M200 300 H220 M220 260 H240" />
+                <!-- Bracket Format -->
+                <div id="bracket-wrapper-{{ cat_id }}" class="bracket-wrapper" style="display: none;">
+                    <div class="bracket-scroll-wrapper">
+                        <div class="bracket-capture">
+                            <!-- SVG connector background -->
+                            <svg viewBox="0 0 1200 450" preserveAspectRatio="xMidYMid meet"
+                                style="position:absolute; inset:0; width:100%; height:100%;">
+                                <g stroke="rgba(197, 161, 59, 0.22)" stroke-width="2" fill="none">
+                                    <!-- Left: Row 1 to Row 2 -->
+                                    <path d="M200 30 H220 V110 M200 110 H220 M220 70 H240" />
+                                    <path d="M200 220 H220 V300 M200 300 H220 M220 260 H240" />
 
-                                <!-- Left: Row 2 to Row 3 -->
-                                <path d="M400 70 H420 V260 M400 260 H420 M420 100 H440" />
+                                    <!-- Left: Row 2 to Row 3 -->
+                                    <path d="M400 70 H420 V260 M400 260 H420 M420 100 H440" />
 
-                                <!-- Right: Row 1 to Row 2 -->
-                                <path d="M1000 30 H980 V110 M1000 110 H980 M980 70 H960" />
-                                <path d="M1000 220 H980 V300 M1000 300 H980 M980 260 H960" />
+                                    <!-- Right: Row 1 to Row 2 -->
+                                    <path d="M1000 30 H980 V110 M1000 110 H980 M980 70 H960" />
+                                    <path d="M1000 220 H980 V300 M1000 300 H980 M980 260 H960" />
 
-                                <!-- Right: Row 2 to Row 3 -->
-                                <path d="M800 70 H780 V260 M800 260 H780 M780 100 H760" />
+                                    <!-- Right: Row 2 to Row 3 -->
+                                    <path d="M800 70 H780 V260 M800 260 H780 M780 100 H760" />
 
-                                <!-- Final match horizontal connector -->
-                                <path d="M580 100 H620" />
-                                <!-- 3rd place match horizontal connector -->
-                                <path d="M580 220 H620" />
-                                <!-- Semi-finals to 3rd place match connectors -->
-                                <path d="M580 115 H580 V205" />
-                                <path d="M620 115 H620 V205" />
-                            </g>
-                        </svg>
+                                    <!-- Final match horizontal connector -->
+                                    <path d="M580 100 H620" />
+                                    <!-- 3rd place match horizontal connector -->
+                                    <path d="M580 220 H620" />
+                                    <!-- Semi-finals to 3rd place match connectors -->
+                                    <path d="M580 115 H580 V205" />
+                                    <path d="M620 115 H620 V205" />
+                                </g>
+                            </svg>
 
-                        <!-- FINAL label -->
-                        <div class="bracket-label" style="left: 525px; top: 40px; width: 150px; color: var(--accent-gold);">FINAL</div>
-                        
-                        <!-- 3RD & 4TH label -->
-                        <div class="bracket-label" style="left: 525px; top: 160px; width: 150px; color: #CD7F32;">3RD & 4TH</div>
-                        
-                        <!-- Left round 1 boxes -->
-                        <div class="bracket-match-node pair-entry" style="left: 20px; top: 15px; width: 180px;">
-                            <input type="hidden" name="{{ cat_id }}_r1_p1_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p1_player1" data-pair-source="{{ cat_id }}_r1_p1_name" placeholder="Pair 1 Player 1" class="bracket-input pair-player-input">
-                                <input type="text" name="{{ cat_id }}_r1_p1_player2" data-pair-source="{{ cat_id }}_r1_p1_name" placeholder="Pair 1 Player 2" class="bracket-input pair-player-input">
+                            <!-- FINAL label -->
+                            <div class="bracket-label" style="left: 525px; top: 40px; width: 150px; color: var(--accent-gold);">FINAL</div>
+                            
+                            <!-- 3RD & 4TH label -->
+                            <div class="bracket-label" style="left: 525px; top: 160px; width: 150px; color: #CD7F32;">3RD & 4TH</div>
+                            
+                            <!-- Left round 1 boxes -->
+                            <div class="bracket-match-node" style="left: 20px; top: 10px; width: 180px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_r1_p1_name1" placeholder="Player 1"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_r1_p1_name2" placeholder="Player 2"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_r1_p1_score" class="bracket-score">
                             </div>
-                            <input type="number" name="{{ cat_id }}_r1_p1_score" class="bracket-score">
-                        </div>
-                        <div class="bracket-match-node pair-entry" style="left: 20px; top: 95px; width: 180px;">
-                            <input type="hidden" name="{{ cat_id }}_r1_p2_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p2_player1" data-pair-source="{{ cat_id }}_r1_p2_name" placeholder="Pair 2 Player 1" class="bracket-input pair-player-input">
-                                <input type="text" name="{{ cat_id }}_r1_p2_player2" data-pair-source="{{ cat_id }}_r1_p2_name" placeholder="Pair 2 Player 2" class="bracket-input pair-player-input">
+                            <div class="bracket-match-node" style="left: 20px; top: 90px; width: 180px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_r1_p2_name1" placeholder="Player 3"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_r1_p2_name2" placeholder="Player 4"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_r1_p2_score" class="bracket-score">
                             </div>
-                            <input type="number" name="{{ cat_id }}_r1_p2_score" class="bracket-score">
-                        </div>
-                        <div class="bracket-match-node pair-entry" style="left: 20px; top: 205px; width: 180px;">
-                            <input type="hidden" name="{{ cat_id }}_r1_p3_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p3_player1" data-pair-source="{{ cat_id }}_r1_p3_name" placeholder="Pair 3 Player 1" class="bracket-input pair-player-input">
-                                <input type="text" name="{{ cat_id }}_r1_p3_player2" data-pair-source="{{ cat_id }}_r1_p3_name" placeholder="Pair 3 Player 2" class="bracket-input pair-player-input">
+                            <div class="bracket-match-node" style="left: 20px; top: 200px; width: 180px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_r1_p3_name1" placeholder="Player 5"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_r1_p3_name2" placeholder="Player 6"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_r1_p3_score" class="bracket-score">
                             </div>
-                            <input type="number" name="{{ cat_id }}_r1_p3_score" class="bracket-score">
-                        </div>
-                        <div class="bracket-match-node pair-entry" style="left: 20px; top: 285px; width: 180px;">
-                            <input type="hidden" name="{{ cat_id }}_r1_p4_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p4_player1" data-pair-source="{{ cat_id }}_r1_p4_name" placeholder="Pair 4 Player 1" class="bracket-input pair-player-input">
-                                <input type="text" name="{{ cat_id }}_r1_p4_player2" data-pair-source="{{ cat_id }}_r1_p4_name" placeholder="Pair 4 Player 2" class="bracket-input pair-player-input">
+                            <div class="bracket-match-node" style="left: 20px; top: 280px; width: 180px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_r1_p4_name1" placeholder="Player 7"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_r1_p4_name2" placeholder="Player 8"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_r1_p4_score" class="bracket-score">
                             </div>
-                            <input type="number" name="{{ cat_id }}_r1_p4_score" class="bracket-score">
-                        </div>
 
-                        <!-- Right round 1 boxes -->
-                        <div class="bracket-match-node pair-entry" style="left: 1000px; top: 15px; width: 180px;">
-                            <input type="number" name="{{ cat_id }}_r1_p5_score" class="bracket-score">
-                            <input type="hidden" name="{{ cat_id }}_r1_p5_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p5_player1" data-pair-source="{{ cat_id }}_r1_p5_name" placeholder="Pair 5 Player 1" class="bracket-input pair-player-input" style="text-align: right;">
-                                <input type="text" name="{{ cat_id }}_r1_p5_player2" data-pair-source="{{ cat_id }}_r1_p5_name" placeholder="Pair 5 Player 2" class="bracket-input pair-player-input" style="text-align: right;">
+                            <!-- Right round 1 boxes -->
+                            <div class="bracket-match-node" style="left: 1000px; top: 10px; width: 180px;">
+                                <input type="number" name="{{ cat_id }}_r1_p5_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p5_name1" placeholder="Player 9"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p5_name2" placeholder="Player 10"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+                            <div class="bracket-match-node" style="left: 1000px; top: 90px; width: 180px;">
+                                <input type="number" name="{{ cat_id }}_r1_p6_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p6_name1" placeholder="Player 11"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p6_name2" placeholder="Player 12"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+                            <div class="bracket-match-node" style="left: 1000px; top: 200px; width: 180px;">
+                                <input type="number" name="{{ cat_id }}_r1_p7_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p7_name1" placeholder="Player 13"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p7_name2" placeholder="Player 14"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+                            <div class="bracket-match-node" style="left: 1000px; top: 280px; width: 180px;">
+                                <input type="number" name="{{ cat_id }}_r1_p8_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p8_name1" placeholder="Player 15"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r1_p8_name2" placeholder="Player 16"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+
+                            <!-- Round 2 boxes (quarter winners) -->
+                            <div class="bracket-match-node" style="left: 240px; top: 50px; width: 160px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_r2_m1_name1" placeholder="QF 1 Winner"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_r2_m1_name2" placeholder="& Partner"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_r2_m1_score" class="bracket-score">
+                            </div>
+                            <div class="bracket-match-node" style="left: 240px; top: 240px; width: 160px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_r2_m2_name1" placeholder="QF 2 Winner"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_r2_m2_name2" placeholder="& Partner"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_r2_m2_score" class="bracket-score">
+                            </div>
+
+                            <div class="bracket-match-node" style="left: 800px; top: 50px; width: 160px;">
+                                <input type="number" name="{{ cat_id }}_r2_m3_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r2_m3_name1" placeholder="QF 3 Winner"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r2_m3_name2" placeholder="& Partner"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+                            <div class="bracket-match-node" style="left: 800px; top: 240px; width: 160px;">
+                                <input type="number" name="{{ cat_id }}_r2_m4_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r2_m4_name1" placeholder="QF 4 Winner"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r2_m4_name2" placeholder="& Partner"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+
+                            <!-- Semifinals (Final Match) -->
+                            <div class="bracket-match-node" style="left: 440px; top: 80px; width: 140px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_r3_s1_name1" placeholder="SF 1 Winner"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_r3_s1_name2" placeholder="& Partner"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_r3_s1_score" class="bracket-score">
+                            </div>
+                            <div class="bracket-match-node" style="left: 620px; top: 80px; width: 140px;">
+                                <input type="number" name="{{ cat_id }}_r3_s2_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r3_s2_name1" placeholder="SF 2 Winner"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_r3_s2_name2" placeholder="& Partner"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+                            
+                            <!-- Final Loser (Silver) - hidden, use r3_s1 or r3_s2 -->
+                            <div class="bracket-match-node" style="left: 440px; top: 80px; width: 140px; display: none;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_final_p2_name1" placeholder="Final Loser"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_final_p2_name2" placeholder="& Partner"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_final_p2_score" class="bracket-score">
+                            </div>
+                            
+                            <!-- Final Winner (hidden, use r3_s1 or r3_s2) -->
+                            <div class="bracket-match-node" style="left: 525px; top: 205px; width: 150px; display: none;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_final_p1_name1" placeholder="Winner"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_final_p1_name2" placeholder="& Partner"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_final_p1_score" class="bracket-score">
+                            </div>
+
+                            <!-- 3rd Place Match -->
+                            <div class="bracket-match-node" style="left: 440px; top: 200px; width: 140px;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_third_place_p1_name1" placeholder="3rd Place Pair 1"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_third_place_p1_name2" placeholder="& Partner"
+                                        class="bracket-input">
+                                </div>
+                                <input type="number" name="{{ cat_id }}_third_place_p1_score" class="bracket-score">
+                            </div>
+                            <div class="bracket-match-node" style="left: 620px; top: 200px; width: 140px;">
+                                <input type="number" name="{{ cat_id }}_third_place_p2_score" class="bracket-score">
+                                <div class="pair-inputs" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_third_place_p2_name1" placeholder="3rd Place Pair 2"
+                                        class="bracket-input" style="text-align: right;">
+                                    <input type="text" name="{{ cat_id }}_third_place_p2_name2" placeholder="& Partner"
+                                        class="bracket-input" style="text-align: right;">
+                                </div>
+                            </div>
+
+                            <!-- 3rd Place Winner (hidden) -->
+                            <div class="bracket-match-node" style="left: 525px; top: 320px; width: 150px; display: none;">
+                                <div class="pair-inputs">
+                                    <input type="text" name="{{ cat_id }}_third_place_winner1" placeholder="3rd Place Winner"
+                                        class="bracket-input">
+                                    <input type="text" name="{{ cat_id }}_third_place_winner2" placeholder="& Partner"
+                                        class="bracket-input">
+                                </div>
                             </div>
                         </div>
-                        <div class="bracket-match-node pair-entry" style="left: 1000px; top: 95px; width: 180px;">
-                            <input type="number" name="{{ cat_id }}_r1_p6_score" class="bracket-score">
-                            <input type="hidden" name="{{ cat_id }}_r1_p6_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p6_player1" data-pair-source="{{ cat_id }}_r1_p6_name" placeholder="Pair 6 Player 1" class="bracket-input pair-player-input" style="text-align: right;">
-                                <input type="text" name="{{ cat_id }}_r1_p6_player2" data-pair-source="{{ cat_id }}_r1_p6_name" placeholder="Pair 6 Player 2" class="bracket-input pair-player-input" style="text-align: right;">
-                            </div>
-                        </div>
-                        <div class="bracket-match-node pair-entry" style="left: 1000px; top: 205px; width: 180px;">
-                            <input type="number" name="{{ cat_id }}_r1_p7_score" class="bracket-score">
-                            <input type="hidden" name="{{ cat_id }}_r1_p7_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p7_player1" data-pair-source="{{ cat_id }}_r1_p7_name" placeholder="Pair 7 Player 1" class="bracket-input pair-player-input" style="text-align: right;">
-                                <input type="text" name="{{ cat_id }}_r1_p7_player2" data-pair-source="{{ cat_id }}_r1_p7_name" placeholder="Pair 7 Player 2" class="bracket-input pair-player-input" style="text-align: right;">
-                            </div>
-                        </div>
-                        <div class="bracket-match-node pair-entry" style="left: 1000px; top: 285px; width: 180px;">
-                            <input type="number" name="{{ cat_id }}_r1_p8_score" class="bracket-score">
-                            <input type="hidden" name="{{ cat_id }}_r1_p8_name" class="pair-combined-input">
-                            <div class="pair-name-fields">
-                                <input type="text" name="{{ cat_id }}_r1_p8_player1" data-pair-source="{{ cat_id }}_r1_p8_name" placeholder="Pair 8 Player 1" class="bracket-input pair-player-input" style="text-align: right;">
-                                <input type="text" name="{{ cat_id }}_r1_p8_player2" data-pair-source="{{ cat_id }}_r1_p8_name" placeholder="Pair 8 Player 2" class="bracket-input pair-player-input" style="text-align: right;">
-                            </div>
-                        </div>
+                    </div>
 
-                        <!-- Round 2 boxes (quarter winners) -->
-                        <div class="bracket-match-node pair-winner-node" style="left: 240px; top: 48px; width: 160px;">
-                            <textarea name="{{ cat_id }}_r2_m1_name" placeholder="QF 1 Winner" class="bracket-input pair-winner-input"></textarea>
-                            <input type="number" name="{{ cat_id }}_r2_m1_score" class="bracket-score">
-                        </div>
-                        <div class="bracket-match-node pair-winner-node" style="left: 240px; top: 238px; width: 160px;">
-                            <textarea name="{{ cat_id }}_r2_m2_name" placeholder="QF 2 Winner" class="bracket-input pair-winner-input"></textarea>
-                            <input type="number" name="{{ cat_id }}_r2_m2_score" class="bracket-score">
-                        </div>
-
-                        <div class="bracket-match-node pair-winner-node" style="left: 800px; top: 48px; width: 160px;">
-                            <input type="number" name="{{ cat_id }}_r2_m3_score" class="bracket-score">
-                            <textarea name="{{ cat_id }}_r2_m3_name" placeholder="QF 3 Winner" class="bracket-input pair-winner-input" style="text-align: right;"></textarea>
-                        </div>
-                        <div class="bracket-match-node pair-winner-node" style="left: 800px; top: 238px; width: 160px;">
-                            <input type="number" name="{{ cat_id }}_r2_m4_score" class="bracket-score">
-                            <textarea name="{{ cat_id }}_r2_m4_name" placeholder="QF 4 Winner" class="bracket-input pair-winner-input" style="text-align: right;"></textarea>
-                        </div>
-
-                        <!-- Semifinals (Final Match) -->
-                        <div class="bracket-match-node pair-winner-node" style="left: 440px; top: 78px; width: 140px;">
-                            <textarea name="{{ cat_id }}_r3_s1_name" placeholder="SF 1 Winner" class="bracket-input pair-winner-input"></textarea>
-                            <input type="number" name="{{ cat_id }}_r3_s1_score" class="bracket-score">
-                        </div>
-                        <div class="bracket-match-node pair-winner-node" style="left: 620px; top: 78px; width: 140px;">
-                            <input type="number" name="{{ cat_id }}_r3_s2_score" class="bracket-score">
-                            <textarea name="{{ cat_id }}_r3_s2_name" placeholder="SF 2 Winner" class="bracket-input pair-winner-input" style="text-align: right;"></textarea>
-                        </div>
-                        
-                        <!-- Final Loser (Silver) -->
-                        <div class="bracket-match-node" style="left: 440px; top: 85px; width: 140px; display: none;">
-                            <input type="text" name="{{ cat_id }}_final_p2_name" placeholder="Final Loser"
-                                class="bracket-input">
-                            <input type="number" name="{{ cat_id }}_final_p2_score" class="bracket-score">
-                        </div>
-                        
-                        <!-- Final Winner (hidden, use r3_s1 or r3_s2) -->
-                        <div class="bracket-match-node" style="left: 525px; top: 205px; width: 150px; display: none;">
-                            <input type="text" name="{{ cat_id }}_final_p1_name" placeholder="Winner"
-                                class="bracket-input">
-                            <input type="number" name="{{ cat_id }}_final_p1_score" class="bracket-score">
-                        </div>
-
-                        <!-- 3rd Place Match -->
-                        <div class="bracket-match-node pair-winner-node" style="left: 440px; top: 198px; width: 140px;">
-                            <textarea name="{{ cat_id }}_third_place_p1_name" placeholder="3rd Place Pair 1" class="bracket-input pair-winner-input"></textarea>
-                            <input type="number" name="{{ cat_id }}_third_place_p1_score" class="bracket-score">
-                        </div>
-                        <div class="bracket-match-node pair-winner-node" style="left: 620px; top: 198px; width: 140px;">
-                            <input type="number" name="{{ cat_id }}_third_place_p2_score" class="bracket-score">
-                            <textarea name="{{ cat_id }}_third_place_p2_name" placeholder="3rd Place Pair 2" class="bracket-input pair-winner-input" style="text-align: right;"></textarea>
-                        </div>
-
-                        <!-- 3rd Place Winner (hidden) -->
-                        <div class="bracket-match-node" style="left: 525px; top: 320px; width: 150px; display: none;">
-                            <input type="text" name="{{ cat_id }}_third_place_winner" placeholder="3rd Place Winner"
-                                class="bracket-input">
-                        </div>
+                    <div style="display:flex; gap:1rem; justify-content:flex-end; margin-top:1rem;">
+                        <button type="button" class="btn btn-outline" onclick="autoPromote('{{ cat_id }}')">Auto Promote
+                            Winners</button>
+                        <button type="button" class="btn btn-outline" onclick="clearBracket('{{ cat_id }}')">Clear
+                            Bracket</button>
                     </div>
                 </div>
 
-                <div style="display:flex; gap:1rem; justify-content:flex-end; margin-top:1rem;">
-                    <button type="button" class="btn btn-outline" onclick="autoPromote('{{ cat_id }}')">Auto Promote
-                        Winners</button>
-                    <button type="button" class="btn btn-outline" onclick="clearBracket('{{ cat_id }}')">Clear
-                        Bracket</button>
+                <!-- Table Format -->
+                <div id="table-wrapper-{{ cat_id }}" class="table-wrapper-container" style="display: none;">
+                    <div class="table-wrapper">
+                        <table class="data-table" id="table-{{ cat_id }}">
+                            <thead>
+                                <tr>
+                                    <th style="width: 80px;">Pos</th>
+                                    <th>Player 1</th>
+                                    <th>Player 2</th>
+                                    <th style="width: 100px;">180s Hit</th>
+                                    <th>Highest Closure(s)</th>
+                                    <th style="width: 100px;">Total Pts</th>
+                                    <th style="width: 50px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-{{ cat_id }}">
+                                <!-- Rows added by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top: 1rem;">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="addRow('{{ cat_id }}')">
+                            <i class="fas fa-plus"></i> Add Pair
+                        </button>
+                    </div>
                 </div>
+
                 <div style="margin-top:1rem;">
                     <h4 class="sub-title">Category Summary</h4>
                     <div style="display:flex; gap:2rem; flex-wrap:wrap; align-items:flex-end;">
                         <div style="flex:1; min-width:300px; display:flex; gap:1rem; align-items:flex-end;">
                             <div style="flex:1;">
-                                <label>Most 180s — Player Name</label>
+                                <label>Most 180s — Player Names</label>
                                 <input type="text" name="{{ cat_id }}_top_180_name" value="" class="form-input"
-                                    placeholder="Player name">
+                                    placeholder="Player1, Player2">
                             </div>
                             <div style="width:100px;">
                                 <label>180s</label>
@@ -374,9 +430,9 @@
                         </div>
                         <div style="flex:1; min-width:300px; display:flex; gap:1rem; align-items:flex-end;">
                             <div style="flex:1;">
-                                <label>Highest Closure — Player Name</label>
+                                <label>Highest Closure — Player Names</label>
                                 <input type="text" name="{{ cat_id }}_top_closure_name" value="" class="form-input"
-                                    placeholder="Player name">
+                                    placeholder="Player1, Player2">
                             </div>
                             <div style="width:100px;">
                                 <label>Closure</label>
@@ -401,14 +457,17 @@
 {% block scripts %}
 <script>
     const resultsData = {{ tournament.results_data| safe if tournament.results_data else '{}' }};
+    
+    // Track current format for each category
+    const categoryFormats = {};
 
     function setInputValue(name, value) {
-        const el = document.querySelector(`input[name="${name}"], textarea[name="${name}"]`);
+        const el = document.querySelector(`input[name="${name}"]`);
         if (el !== null && el !== undefined) el.value = value;
     }
 
     function getInputValue(name) {
-        const el = document.querySelector(`input[name="${name}"], textarea[name="${name}"]`);
+        const el = document.querySelector(`input[name="${name}"]`);
         return el ? el.value.trim() : '';
     }
 
@@ -418,134 +477,199 @@
         return isNaN(n) ? 0 : n;
     }
 
-    function splitPairName(value) {
-        if (!value) return ['', ''];
-        const parts = value.split(/\s+(?:\/|&|and)\s+/i);
-        return [parts[0] || '', parts.slice(1).join(' / ') || ''];
-    }
-
-    function setPairFields(combinedName, value) {
-        const [player1, player2] = splitPairName(value || '');
-        setInputValue(combinedName.replace('_name', '_player1'), player1);
-        setInputValue(combinedName.replace('_name', '_player2'), player2);
-    }
-
-    function syncPairName(combinedName) {
-        const player1 = getInputValue(combinedName.replace('_name', '_player1'));
-        const player2 = getInputValue(combinedName.replace('_name', '_player2'));
-        setInputValue(combinedName, [player1, player2].filter(Boolean).join('\n'));
-    }
-
-    function syncAllPairNames() {
-        const combinedNames = new Set(
-            Array.from(document.querySelectorAll('.pair-player-input'))
-                .map(input => input.dataset.pairSource)
-                .filter(Boolean)
-        );
-        combinedNames.forEach(syncPairName);
+    function getPairName(prefix) {
+        const name1 = getInputValue(`${prefix}name1`);
+        const name2 = getInputValue(`${prefix}name2`);
+        if (name1 && name2) return `${name1} & ${name2}`;
+        return name1 || name2 || '';
     }
 
     function autoPromote(catId) {
         try {
-            syncAllPairNames();
             // Round1 -> Round2
-            const p1 = getInputValue(`${catId}_r1_p1_name`); const p1s = getScore(`${catId}_r1_p1_score`);
-            const p2 = getInputValue(`${catId}_r1_p2_name`); const p2s = getScore(`${catId}_r1_p2_score`);
-            setInputValue(`${catId}_r2_m1_name`, (p1s >= p2s ? p1 : p2));
+            const p1n = getPairName(`${catId}_r1_p1_`); const p1s = getScore(`${catId}_r1_p1_score`);
+            const p2n = getPairName(`${catId}_r1_p2_`); const p2s = getScore(`${catId}_r1_p2_score`);
+            setInputValue(`${catId}_r2_m1_name1`, (p1s >= p2s ? getInputValue(`${catId}_r1_p1_name1`) : getInputValue(`${catId}_r1_p2_name1`)));
+            setInputValue(`${catId}_r2_m1_name2`, (p1s >= p2s ? getInputValue(`${catId}_r1_p1_name2`) : getInputValue(`${catId}_r1_p2_name2`)));
 
-            const p3 = getInputValue(`${catId}_r1_p3_name`); const p3s = getScore(`${catId}_r1_p3_score`);
-            const p4 = getInputValue(`${catId}_r1_p4_name`); const p4s = getScore(`${catId}_r1_p4_score`);
-            setInputValue(`${catId}_r2_m2_name`, (p3s >= p4s ? p3 : p4));
+            const p3n = getPairName(`${catId}_r1_p3_`); const p3s = getScore(`${catId}_r1_p3_score`);
+            const p4n = getPairName(`${catId}_r1_p4_`); const p4s = getScore(`${catId}_r1_p4_score`);
+            setInputValue(`${catId}_r2_m2_name1`, (p3s >= p4s ? getInputValue(`${catId}_r1_p3_name1`) : getInputValue(`${catId}_r1_p4_name1`)));
+            setInputValue(`${catId}_r2_m2_name2`, (p3s >= p4s ? getInputValue(`${catId}_r1_p3_name2`) : getInputValue(`${catId}_r1_p4_name2`)));
 
-            const p5 = getInputValue(`${catId}_r1_p5_name`); const p5s = getScore(`${catId}_r1_p5_score`);
-            const p6 = getInputValue(`${catId}_r1_p6_name`); const p6s = getScore(`${catId}_r1_p6_score`);
-            setInputValue(`${catId}_r2_m3_name`, (p5s >= p6s ? p5 : p6));
+            const p5n = getPairName(`${catId}_r1_p5_`); const p5s = getScore(`${catId}_r1_p5_score`);
+            const p6n = getPairName(`${catId}_r1_p6_`); const p6s = getScore(`${catId}_r1_p6_score`);
+            setInputValue(`${catId}_r2_m3_name1`, (p5s >= p6s ? getInputValue(`${catId}_r1_p5_name1`) : getInputValue(`${catId}_r1_p6_name1`)));
+            setInputValue(`${catId}_r2_m3_name2`, (p5s >= p6s ? getInputValue(`${catId}_r1_p5_name2`) : getInputValue(`${catId}_r1_p6_name2`)));
 
-            const p7 = getInputValue(`${catId}_r1_p7_name`); const p7s = getScore(`${catId}_r1_p7_score`);
-            const p8 = getInputValue(`${catId}_r1_p8_name`); const p8s = getScore(`${catId}_r1_p8_score`);
-            setInputValue(`${catId}_r2_m4_name`, (p7s >= p8s ? p7 : p8));
+            const p7n = getPairName(`${catId}_r1_p7_`); const p7s = getScore(`${catId}_r1_p7_score`);
+            const p8n = getPairName(`${catId}_r1_p8_`); const p8s = getScore(`${catId}_r1_p8_score`);
+            setInputValue(`${catId}_r2_m4_name1`, (p7s >= p8s ? getInputValue(`${catId}_r1_p7_name1`) : getInputValue(`${catId}_r1_p8_name1`)));
+            setInputValue(`${catId}_r2_m4_name2`, (p7s >= p8s ? getInputValue(`${catId}_r1_p7_name2`) : getInputValue(`${catId}_r1_p8_name2`)));
 
             // Round2 -> Semis
             const r2m1s = getScore(`${catId}_r2_m1_score`);
             const r2m2s = getScore(`${catId}_r2_m2_score`);
-            const r2m1n = getInputValue(`${catId}_r2_m1_name`);
-            const r2m2n = getInputValue(`${catId}_r2_m2_name`);
-            if (r2m1s || r2m2s) setInputValue(`${catId}_r3_s1_name`, (r2m1s >= r2m2s ? r2m1n : r2m2n));
+            const r2m1n1 = getInputValue(`${catId}_r2_m1_name1`);
+            const r2m1n2 = getInputValue(`${catId}_r2_m1_name2`);
+            const r2m2n1 = getInputValue(`${catId}_r2_m2_name1`);
+            const r2m2n2 = getInputValue(`${catId}_r2_m2_name2`);
+            if (r2m1s || r2m2s) {
+                setInputValue(`${catId}_r3_s1_name1`, (r2m1s >= r2m2s ? r2m1n1 : r2m2n1));
+                setInputValue(`${catId}_r3_s1_name2`, (r2m1s >= r2m2s ? r2m1n2 : r2m2n2));
+            }
 
             const r2m3s = getScore(`${catId}_r2_m3_score`);
             const r2m4s = getScore(`${catId}_r2_m4_score`);
-            const r2m3n = getInputValue(`${catId}_r2_m3_name`);
-            const r2m4n = getInputValue(`${catId}_r2_m4_name`);
-            if (r2m3s || r2m4s) setInputValue(`${catId}_r3_s2_name`, (r2m3s >= r2m4s ? r2m3n : r2m4n));
+            const r2m3n1 = getInputValue(`${catId}_r2_m3_name1`);
+            const r2m3n2 = getInputValue(`${catId}_r2_m3_name2`);
+            const r2m4n1 = getInputValue(`${catId}_r2_m4_name1`);
+            const r2m4n2 = getInputValue(`${catId}_r2_m4_name2`);
+            if (r2m3s || r2m4s) {
+                setInputValue(`${catId}_r3_s2_name1`, (r2m3s >= r2m4s ? r2m3n1 : r2m4n1));
+                setInputValue(`${catId}_r3_s2_name2`, (r2m3s >= r2m4s ? r2m3n2 : r2m4n2));
+            }
 
             // Semis -> Final
             const s1s = getScore(`${catId}_r3_s1_score`);
             const s2s = getScore(`${catId}_r3_s2_score`);
-            const s1n = getInputValue(`${catId}_r3_s1_name`);
-            const s2n = getInputValue(`${catId}_r3_s2_name`);
-            if (s1s || s2s) setInputValue(`${catId}_final_p1_name`, (s1s >= s2s ? s1n : s2n));
+            const s1n1 = getInputValue(`${catId}_r3_s1_name1`);
+            const s1n2 = getInputValue(`${catId}_r3_s1_name2`);
+            const s2n1 = getInputValue(`${catId}_r3_s2_name1`);
+            const s2n2 = getInputValue(`${catId}_r3_s2_name2`);
+            if (s1s || s2s) {
+                setInputValue(`${catId}_final_p1_name1`, (s1s >= s2s ? s1n1 : s2n1));
+                setInputValue(`${catId}_final_p1_name2`, (s1s >= s2s ? s1n2 : s2n2));
+            }
         } catch (e) {
             console.warn('autoPromote error', e);
         }
     }
 
     function clearBracket(catId) {
-        const names = ['_r1_p1_', '_r1_p2_', '_r1_p3_', '_r1_p4_', '_r1_p5_', '_r1_p6_', '_r1_p7_', '_r1_p8_', '_r2_m1_', '_r2_m2_', '_r2_m3_', '_r2_m4_', '_r3_s1_', '_r3_s2_', '_final_p1_', '_final_p2_', '_third_place_p1_', '_third_place_p2_', '_third_place_winner'];
-        names.forEach(suf => {
-            const nameEl = document.querySelector(`input[name="${catId}${suf}name"], textarea[name="${catId}${suf}name"]`);
-            const scoreEl = document.querySelector(`input[name="${catId}${suf}score"]`);
-            if (nameEl) nameEl.value = '';
-            if (scoreEl) scoreEl.value = '';
-            const player1El = document.querySelector(`input[name="${catId}${suf}player1"]`);
-            const player2El = document.querySelector(`input[name="${catId}${suf}player2"]`);
-            if (player1El) player1El.value = '';
-            if (player2El) player2El.value = '';
+        const positions = ['_r1_p1_', '_r1_p2_', '_r1_p3_', '_r1_p4_', '_r1_p5_', '_r1_p6_', '_r1_p7_', '_r1_p8_', 
+                          '_r2_m1_', '_r2_m2_', '_r2_m3_', '_r2_m4_', 
+                          '_r3_s1_', '_r3_s2_', 
+                          '_final_p1_', '_final_p2_', 
+                          '_third_place_p1_', '_third_place_p2_'];
+                          
+        positions.forEach(pos => {
+            setInputValue(`${catId}${pos}name1`, '');
+            setInputValue(`${catId}${pos}name2`, '');
+            setInputValue(`${catId}${pos}score`, '');
         });
+        
+        // Clear 3rd place winner
+        setInputValue(`${catId}_third_place_winner1`, '');
+        setInputValue(`${catId}_third_place_winner2`, '');
     }
 
-    document.getElementById('doubles-form')?.addEventListener('submit', syncAllPairNames);
+    function addRow(catId, data = {}) {
+        const tbody = document.getElementById(`tbody-${catId}`);
+        const rowCount = tbody.rows.length;
+        const row = document.createElement('tr');
+        
+        row.innerHTML = `
+            <td><input type="number" name="${catId}_pos[]" value="${data.pos || rowCount + 1}" class="score-input-sm"></td>
+            <td><input type="text" name="${catId}_name1[]" value="${data.name1 || ''}" class="form-input" placeholder="Player 1"></td>
+            <td><input type="text" name="${catId}_name2[]" value="${data.name2 || ''}" class="form-input" placeholder="Player 2"></td>
+            <td><input type="number" name="${catId}_one_eighties[]" value="${data.one_eighties || 0}" class="score-input-sm"></td>
+            <td><input type="text" name="${catId}_closures[]" value="${data.closures || ''}" class="form-input" placeholder="e.g., 142, 135"></td>
+            <td><input type="number" name="${catId}_points[]" value="${data.points || 0}" class="score-input-sm"></td>
+            <td>
+                <button type="button" class="btn btn-danger btn-xs" onclick="this.closest('tr').remove()">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    }
+
+    function setFormat(catId, format) {
+        categoryFormats[catId] = format;
+        
+        // Hide both
+        document.getElementById(`bracket-wrapper-${catId}`).style.display = 'none';
+        document.getElementById(`table-wrapper-${catId}`).style.display = 'none';
+        
+        // Show selected
+        document.getElementById(`${format}-wrapper-${catId}`).style.display = 'block';
+        
+        // Update toggle button styles
+        document.querySelectorAll(`.format-toggle[data-cat="${catId}"]`).forEach(btn => {
+            if (btn.dataset.format === format) {
+                btn.classList.add('btn-gold');
+                btn.classList.remove('btn-outline');
+            } else {
+                btn.classList.remove('btn-gold');
+                btn.classList.add('btn-outline');
+            }
+        });
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
         const cats = ['men', 'women'];
         cats.forEach(catId => {
+            // Determine initial format based on existing data
+            let initialFormat = 'bracket';
+            if (resultsData[catId] && resultsData[catId].length > 0) {
+                initialFormat = 'table';
+            } else if (catId === 'women') {
+                // Default women to table format
+                initialFormat = 'table';
+            }
+            
+            setFormat(catId, initialFormat);
+            
             // Prefill bracket from saved bracket data
             const bracket = resultsData[`${catId}_bracket`];
             if (bracket) {
                 // Round 1
                 for (let i = 1; i <= 8; i++) {
-                    setInputValue(`${catId}_r1_p${i}_name`, bracket[`r1_p${i}_name`] || '');
-                    setPairFields(`${catId}_r1_p${i}_name`, bracket[`r1_p${i}_name`] || '');
+                    setInputValue(`${catId}_r1_p${i}_name1`, bracket[`r1_p${i}_name1`] || bracket[`r1_p${i}_name`] || '');
+                    setInputValue(`${catId}_r1_p${i}_name2`, bracket[`r1_p${i}_name2`] || '');
                     setInputValue(`${catId}_r1_p${i}_score`, bracket[`r1_p${i}_score`] || '');
                 }
                 // Quarter finals
                 for (let i = 1; i <= 4; i++) {
-                    setInputValue(`${catId}_r2_m${i}_name`, bracket[`r2_m${i}_name`] || '');
+                    setInputValue(`${catId}_r2_m${i}_name1`, bracket[`r2_m${i}_name1`] || bracket[`r2_m${i}_name`] || '');
+                    setInputValue(`${catId}_r2_m${i}_name2`, bracket[`r2_m${i}_name2`] || '');
                     setInputValue(`${catId}_r2_m${i}_score`, bracket[`r2_m${i}_score`] || '');
                 }
                 // Semi finals
                 for (let i = 1; i <= 2; i++) {
-                    setInputValue(`${catId}_r3_s${i}_name`, bracket[`r3_s${i}_name`] || '');
+                    setInputValue(`${catId}_r3_s${i}_name1`, bracket[`r3_s${i}_name1`] || bracket[`r3_s${i}_name`] || '');
+                    setInputValue(`${catId}_r3_s${i}_name2`, bracket[`r3_s${i}_name2`] || '');
                     setInputValue(`${catId}_r3_s${i}_score`, bracket[`r3_s${i}_score`] || '');
                 }
                 // Final
-                setInputValue(`${catId}_final_p1_name`, bracket['final_p1_name'] || '');
+                setInputValue(`${catId}_final_p1_name1`, bracket['final_p1_name1'] || bracket['final_p1_name'] || '');
+                setInputValue(`${catId}_final_p1_name2`, bracket['final_p1_name2'] || '');
                 setInputValue(`${catId}_final_p1_score`, bracket['final_p1_score'] || '');
                 // Final Loser
-                setInputValue(`${catId}_final_p2_name`, bracket['final_p2_name'] || '');
+                setInputValue(`${catId}_final_p2_name1`, bracket['final_p2_name1'] || bracket['final_p2_name'] || '');
+                setInputValue(`${catId}_final_p2_name2`, bracket['final_p2_name2'] || '');
                 setInputValue(`${catId}_final_p2_score`, bracket['final_p2_score'] || '');
                 // Third Place
-                setInputValue(`${catId}_third_place_p1_name`, bracket['third_place_p1_name'] || '');
+                setInputValue(`${catId}_third_place_p1_name1`, bracket['third_place_p1_name1'] || bracket['third_place_p1_name'] || '');
+                setInputValue(`${catId}_third_place_p1_name2`, bracket['third_place_p1_name2'] || '');
                 setInputValue(`${catId}_third_place_p1_score`, bracket['third_place_p1_score'] || '');
-                setInputValue(`${catId}_third_place_p2_name`, bracket['third_place_p2_name'] || '');
+                setInputValue(`${catId}_third_place_p2_name1`, bracket['third_place_p2_name1'] || bracket['third_place_p2_name'] || '');
+                setInputValue(`${catId}_third_place_p2_name2`, bracket['third_place_p2_name2'] || '');
                 setInputValue(`${catId}_third_place_p2_score`, bracket['third_place_p2_score'] || '');
-                setInputValue(`${catId}_third_place_winner`, bracket['third_place_winner'] || '');
+                setInputValue(`${catId}_third_place_winner1`, bracket['third_place_winner1'] || bracket['third_place_winner'] || '');
+                setInputValue(`${catId}_third_place_winner2`, bracket['third_place_winner2'] || '');
+            }
+            
+            // Prefill table from saved data
+            const pairs = resultsData[catId] || [];
+            if (pairs.length > 0) {
+                pairs.forEach(pair => addRow(catId, pair));
             } else {
-                // Prefill r1 from resultsData array if no bracket data
-                const players = resultsData[catId] || [];
-                for (let i = 0; i < 8; i++) {
-                    const pairName = players[i] ? (players[i].name || '') : '';
-                    setInputValue(`${catId}_r1_p${i + 1}_name`, pairName);
-                    setPairFields(`${catId}_r1_p${i + 1}_name`, pairName);
+                // Add initial rows
+                const initialCount = catId === 'men' ? 8 : 6;
+                for (let i = 0; i < initialCount; i++) {
+                    addRow(catId);
                 }
             }
             
@@ -558,15 +682,12 @@
                 setInputValue(`${catId}_top_closure_value`, (s.top_closure && s.top_closure.value) ? s.top_closure.value : 0);
             }
 
-            // Wire score and pair-name inputs to auto promote on change
-            const allInputs = Array.from(document.querySelectorAll('input, textarea'));
+            // Wire score inputs to auto promote on change (only for bracket)
+            const allInputs = Array.from(document.querySelectorAll('input'));
             allInputs.forEach(inp => {
                 if (!inp.name) return;
                 if (inp.name.startsWith(catId) && inp.name.endsWith('_score')) {
                     inp.addEventListener('input', () => autoPromote(catId));
-                }
-                if (inp.classList.contains('pair-player-input') && inp.dataset.pairSource?.startsWith(catId)) {
-                    inp.addEventListener('input', () => syncPairName(inp.dataset.pairSource));
                 }
             });
         });

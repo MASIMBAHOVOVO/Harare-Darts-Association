@@ -207,12 +207,31 @@
 
     .results-modal {
         width: 100%;
-        max-width: 1300px;
+        max-width: 1400px;
         background: var(--dark-bg, #001a11);
         border: 1px solid var(--accent-gold, #c5a13b);
         border-radius: 16px;
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
         overflow: hidden;
+    }
+
+    /* Custom scrollbar for bracket container */
+    .bracket-container-wrapper::-webkit-scrollbar {
+        height: 10px;
+    }
+
+    .bracket-container-wrapper::-webkit-scrollbar-track {
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 5px;
+    }
+
+    .bracket-container-wrapper::-webkit-scrollbar-thumb {
+        background: var(--accent-gold);
+        border-radius: 5px;
+    }
+
+    .bracket-container-wrapper::-webkit-scrollbar-thumb:hover {
+        background: #e6c04b;
     }
 
     .qualified-row {
@@ -230,6 +249,24 @@
         border-radius: 4px;
         margin-left: 5px;
         text-transform: uppercase;
+    }
+
+    .exceptional-badge {
+        display: inline-block;
+        padding: 2px 6px;
+        background: linear-gradient(135deg, #FFD700, #FFA500);
+        color: #000;
+        font-size: 0.7rem;
+        font-weight: 800;
+        border-radius: 4px;
+        margin-left: 5px;
+        text-transform: uppercase;
+        box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+    }
+
+    .exceptional-row {
+        background: rgba(255, 215, 0, 0.1) !important;
+        border-left: 3px solid #FFD700 !important;
     }
 
     .trial-category-title {
@@ -299,8 +336,9 @@
 
     .modal-body {
         padding: 1.5rem;
-        max-height: 75vh;
+        max-height: 85vh;
         overflow-y: auto;
+        overflow-x: hidden;
     }
 
     .results-box {
@@ -423,8 +461,26 @@
         justify-content: center;
         margin-top: 1rem;
         margin-bottom: 1rem;
-        overflow-x: visible;
-        padding: 1rem 0;
+        overflow-x: auto;
+        overflow-y: visible;
+        padding: 1.5rem 1rem;
+        width: 100%;
+    }
+
+    .bracket-container-wrapper {
+        overflow-x: auto;
+        overflow-y: visible;
+        width: 100%;
+        max-width: 100%;
+        padding: 0.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .bracket-container {
+        position: relative;
+        min-width: 1400px;
+        height: 480px;
+        margin: 0 auto;
     }
 
     .bracket-column {
@@ -433,20 +489,26 @@
         gap: 1.2rem;
         min-width: 150px;
         align-items: center;
+        flex-shrink: 0;
     }
 
     .bracket-match {
         background: rgba(255,255,255,0.03);
         border: 1px solid rgba(197,161,59,0.3);
-        padding: 0.5rem 0.7rem;
+        padding: 6px 10px;
         border-radius: 6px;
         color: #fff;
-        font-size: 0.85rem;
+        font-size: 0.8rem;
         display: flex;
         justify-content: space-between;
-        gap: 0.4rem;
+        gap: 6px;
         align-items: center;
-        min-width: 130px;
+        min-width: 160px;
+        max-width: 220px;
+        word-wrap: break-word;
+        overflow-wrap: anywhere;
+        white-space: normal;
+        line-height: 1.3;
     }
 
     .bracket-label {
@@ -497,585 +559,571 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Modal logic
+    // First, let's just get modal opening working
     const cards = document.querySelectorAll('.clickable-card');
     const modal = document.getElementById('resultsModal');
     const closeBtn = document.getElementById('closeResults');
-    
-    cards.forEach(card => {
-        card.addEventListener('click', () => {
+
+    console.log('Found', cards.length, 'cards');
+    console.log('Found modal:', modal);
+    console.log('Found closeBtn:', closeBtn);
+
+    function closeModal() {
+        if (modal) {
+            modal.style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
+    }
+
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeModal);
+    }
+    if (modal) {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+    }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal && modal.style.display === 'flex') closeModal();
+    });
+
+    // Attach click handlers to cards
+    cards.forEach((card, index) => {
+        console.log('Attaching handler to card', index);
+        card.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            console.log('Card clicked!', index);
+
             const data = card.dataset;
-            
+            console.log('Card data:', data);
+
+            // Set modal content
             document.getElementById('modal-tournament-name').textContent = data.name;
-            document.getElementById('modal-date').innerHTML = `<i class="fas fa-calendar"></i> ${data.date}`;
-            document.getElementById('modal-venue').innerHTML = `<i class="fas fa-map-marker-alt"></i> ${data.venue}`;
-            
-            const results = data.results.trim();
-            const resultsDataStr = data.resultsData.trim();
+            document.getElementById('modal-date').innerHTML = '<i class="fas fa-calendar"></i> ' + data.date;
+            document.getElementById('modal-venue').innerHTML = '<i class="fas fa-map-marker-alt"></i> ' + data.venue;
+
+            const results = data.results ? data.results.trim() : '';
+            const resultsDataStr = data.resultsData ? data.resultsData.trim() : '';
             const resultsSection = document.getElementById('modal-results-section');
             const pendingSection = document.getElementById('modal-pending-section');
             const resultsContent = document.getElementById('modal-results-content');
-            
-            resultsContent.innerHTML = ''; // Clear previous
+            const descSection = document.getElementById('modal-description-section');
+            const desc = data.description ? data.description.trim() : '';
+
+            // Clear previous content
+            if (resultsContent) resultsContent.innerHTML = '';
+
+            // Show description if available
+            if (descSection) {
+                if (desc) {
+                    descSection.style.display = 'block';
+                    document.getElementById('modal-description').textContent = desc;
+                } else {
+                    descSection.style.display = 'none';
+                }
+            }
 
             if (resultsDataStr) {
-                resultsSection.style.display = 'block';
-                pendingSection.style.display = 'none';
+                if (resultsSection) resultsSection.style.display = 'block';
+                if (pendingSection) pendingSection.style.display = 'none';
+
                 try {
-                    console.log('Parsing results data:', resultsDataStr);
                     const resultsData = JSON.parse(resultsDataStr);
-                    console.log('Parsed successfully:', resultsData);
                     const isTrials = data.isTrials === 'true';
                     const tournamentType = data.tournamentType || 'standard';
-                    
-                    if (isTrials) {
-                        const categories = {
-                            'men': { name: 'MEN', fullName: 'TRIAL FINAL RESULTS FOR MEN', qual: 8 },
-                            'women': { name: 'WOMEN', fullName: 'TRIAL FINAL RESULTS FOR WOMEN', qual: 6 },
-                            'junior_men': { name: 'JUNIOR MEN', fullName: 'TRIAL FINAL RESULTS FOR JUNIOR MEN', qual: 6 },
-                            'junior_women': { name: 'JUNIOR WOMEN', fullName: 'TRIAL FINAL RESULTS FOR JUNIOR WOMEN', qual: 6 }
-                        };
+                    const tabsContainer = document.getElementById('modal-category-tabs');
 
-                        const tabsContainer = document.getElementById('modal-category-tabs');
+                    // Determine categories: if table data exists, show as table; else show bracket if exists
+                    let categories = {};
+                    let firstCat = null;
+
+                    if (isTrials) {
+                        categories = {
+                            'men': { name: 'MEN', fullName: 'TRIAL FINAL RESULTS FOR MEN', qual: 8, type: 'table' },
+                            'women': { name: 'WOMEN', fullName: 'TRIAL FINAL RESULTS FOR WOMEN', qual: 6, type: 'table' },
+                            'junior_men': { name: 'JUNIOR MEN', fullName: 'TRIAL FINAL RESULTS FOR JUNIOR MEN', qual: 6, type: 'table' },
+                            'junior_women': { name: 'JUNIOR WOMEN', fullName: 'TRIAL FINAL RESULTS FOR JUNIOR WOMEN', qual: 6, type: 'table' }
+                        };
+                    } else {
+                        const hasMenTable = !!resultsData['men'] && resultsData['men'].length > 0;
+                        const hasWomenTable = !!resultsData['women'] && resultsData['women'].length > 0;
+                        const hasMenBracket = !!resultsData['men_bracket'] && (Object.values(resultsData['men_bracket']).some(v => (typeof v === 'string' && v.trim() !== '') || (typeof v === 'number' && v !== 0)));
+                        const hasWomenBracket = !!resultsData['women_bracket'] && (Object.values(resultsData['women_bracket']).some(v => (typeof v === 'string' && v.trim() !== '') || (typeof v === 'number' && v !== 0)));
+
+                        // Men: prioritize bracket if exists, else table
+                        if (hasMenBracket) {
+                            categories['men'] = {
+                                name: 'MEN',
+                                fullName: tournamentType === 'doubles' ? "Men's Doubles" : "MEN'S BRACKET RESULTS",
+                                qual: 0,
+                                type: 'bracket'
+                            };
+                        } else if (hasMenTable) {
+                            categories['men'] = {
+                                name: 'MEN',
+                                fullName: "MEN'S ROUND ROBIN RESULTS",
+                                qual: 8,
+                                type: 'table'
+                            };
+                        }
+
+                        // Women: prioritize bracket if exists, else table
+                        if (hasWomenBracket) {
+                            categories['women'] = {
+                                name: 'WOMEN',
+                                fullName: tournamentType === 'doubles' ? "Women's Doubles" : "WOMEN'S BRACKET RESULTS",
+                                qual: 0,
+                                type: 'bracket'
+                            };
+                        } else if (hasWomenTable) {
+                            categories['women'] = {
+                                name: 'WOMEN',
+                                fullName: "WOMEN'S ROUND ROBIN RESULTS",
+                                qual: 4,
+                                type: 'table',
+                                badgeText: 'Exceptional Performance'
+                            };
+                        }
+                    }
+
+                    // Filter categories that have data
+                    const validCategories = {};
+                    for (let catId in categories) {
+                        const cat = categories[catId];
+                        if (cat.type === 'table' && resultsData[catId] && resultsData[catId].length > 0) {
+                            validCategories[catId] = cat;
+                            if (!firstCat) firstCat = catId;
+                        } else if (cat.type === 'bracket' && resultsData[catId + '_bracket'] && (Object.values(resultsData[catId + '_bracket']).some(v => (typeof v === 'string' && v.trim() !== '') || (typeof v === 'number' && v !== 0)))) {
+                            validCategories[catId] = cat;
+                            if (!firstCat) firstCat = catId;
+                        }
+                    }
+
+                    // Show tabs or single category
+                    if (Object.keys(validCategories).length > 1 && tabsContainer) {
                         tabsContainer.innerHTML = '';
                         tabsContainer.style.display = 'flex';
-
-                        let firstCat = null;
-                        Object.keys(categories).forEach(catId => {
-                            const players = resultsData[catId];
-                            if (players && players.length > 0) {
-                                if (!firstCat) firstCat = catId;
-                                const tab = document.createElement('div');
-                                tab.className = 'trial-tab';
-                                tab.textContent = categories[catId].name;
-                                tab.onclick = () => showCategory(catId, resultsData, categories, data.isTrials);
-                                tab.id = `tab-${catId}`;
-                                tabsContainer.appendChild(tab);
-                            }
-                        });
-
-                        if (firstCat) {
-                            showCategory(firstCat, resultsData, categories, data.isTrials);
+                        for (let catId in validCategories) {
+                            const tab = document.createElement('div');
+                            tab.className = 'trial-tab';
+                            tab.textContent = validCategories[catId].name;
+                            tab.id = 'tab-' + catId;
+                            tab.onclick = function() {
+                                showCategory(catId, resultsData, validCategories);
+                            };
+                            tabsContainer.appendChild(tab);
                         }
-                    } else {
-                        // Standard/Doubles tournament - show bracket if available and a simpler view
-                        document.getElementById('modal-category-tabs').style.display = 'none';
-                        
-                        let html = '';
-                        
-                        function formatBracketName(name) {
-                            if (!name) return '—';
-                            const safe = String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                            return tournamentType === 'doubles' ? safe.replace(/\n/g, '<br>') : safe;
-                        }
-
-                        // Function to render a single category bracket
-                        function renderCategoryBracket(catId, catName) {
-                            const bracket = resultsData[catId + '_bracket'];
-                            if (!bracket) return '';
-                            
-                            const r1p1 = bracket.r1_p1_name;
-                            const r1p2 = bracket.r1_p2_name;
-                            const r1p3 = bracket.r1_p3_name;
-                            const r1p4 = bracket.r1_p4_name;
-                            const r1p5 = bracket.r1_p5_name;
-                            const r1p6 = bracket.r1_p6_name;
-                            const r1p7 = bracket.r1_p7_name;
-                            const r1p8 = bracket.r1_p8_name;
-                            const r1p1s = bracket.r1_p1_score;
-                            const r1p2s = bracket.r1_p2_score;
-                            const r1p3s = bracket.r1_p3_score;
-                            const r1p4s = bracket.r1_p4_score;
-                            const r1p5s = bracket.r1_p5_score;
-                            const r1p6s = bracket.r1_p6_score;
-                            const r1p7s = bracket.r1_p7_score;
-                            const r1p8s = bracket.r1_p8_score;
-                            
-                            const qf1 = bracket.r2_m1_name;
-                            const qf2 = bracket.r2_m2_name;
-                            const qf3 = bracket.r2_m3_name;
-                            const qf4 = bracket.r2_m4_name;
-                            const qf1s = bracket.r2_m1_score;
-                            const qf2s = bracket.r2_m2_score;
-                            const qf3s = bracket.r2_m3_score;
-                            const qf4s = bracket.r2_m4_score;
-                            
-                            const sf1 = bracket.r3_s1_name;
-                            const sf2 = bracket.r3_s2_name;
-                            const sf1s = bracket.r3_s1_score;
-                            const sf2s = bracket.r3_s2_score;
-                            
-                            // Determine winner and finalLoser by comparing scores
-                            let winner, finalLoser;
-                            try {
-                                const sf1Score = parseInt(sf1s || 0);
-                                const sf2Score = parseInt(sf2s || 0);
-                                if (sf1Score > sf2Score) {
-                                    winner = sf1;
-                                    finalLoser = sf2;
-                                } else {
-                                    winner = sf2;
-                                    finalLoser = sf1;
-                                }
-                            } catch {
-                                winner = bracket.final_p1_name || '';
-                                finalLoser = bracket.final_p2_name || '';
-                            }
-                            
-                            const thirdPlaceP1 = bracket.third_place_p1_name;
-                            const thirdPlaceP1Score = bracket.third_place_p1_score;
-                            const thirdPlaceP2 = bracket.third_place_p2_name;
-                            const thirdPlaceP2Score = bracket.third_place_p2_score;
-                            
-                            // Determine thirdPlaceWinner by comparing scores
-                            let thirdPlaceWinner;
-                            try {
-                                const tp1Score = parseInt(thirdPlaceP1Score || 0);
-                                const tp2Score = parseInt(thirdPlaceP2Score || 0);
-                                if (tp1Score > tp2Score) {
-                                    thirdPlaceWinner = thirdPlaceP1;
-                                } else {
-                                    thirdPlaceWinner = thirdPlaceP2;
-                                }
-                            } catch {
-                                thirdPlaceWinner = bracket.third_place_winner || '';
-                            }
-                            
-                            const isDoublesBracket = tournamentType === 'doubles';
-                            const firstRoundHeight = isDoublesBracket ? '56px' : '30px';
-                            const winnerNodeHeight = isDoublesBracket ? '44px' : '30px';
-                            const qfTop1 = isDoublesBracket ? 48 : 55;
-                            const qfTop2 = isDoublesBracket ? 238 : 245;
-                            const sfTop = isDoublesBracket ? 78 : 85;
-                            const placementTop = isDoublesBracket ? 58 : 70;
-                            const thirdPlaceTop = isDoublesBracket ? 198 : 205;
-                            const thirdPlacementTop = isDoublesBracket ? 178 : 190;
-                            const placementMinHeight = isDoublesBracket ? 'min-height: 78px;' : '';
-                            const pairNameStyle = isDoublesBracket ? 'font-size: 0.78rem; line-height: 1.25; font-weight: 700; white-space: normal; overflow-wrap: anywhere;' : '';
-
-                            function matchStyle(left, top, width, height, extra = '') {
-                                return `position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; display: flex; align-items: center; gap: 6px; height: ${height}; background: rgba(11, 61, 46, 0.55); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index: 1; ${extra}`;
-                            }
-
-                            function nameStyle(side = 'left') {
-                                return `flex: 1; min-width: 0; ${side === 'right' ? 'text-align: right;' : ''} ${pairNameStyle}`;
-                            }
-
-                            function scoreStyle(color = 'var(--accent-gold)') {
-                                return `font-weight: bold; color: ${color}; width: 32px; flex: 0 0 32px; text-align: center;`;
-                            }
-
-                            function renderMatch(left, top, width, height, name, score, side = 'left') {
-                                const nameHtml = `<span style="${nameStyle(side)}">${formatBracketName(name)}</span>`;
-                                const scoreHtml = `<span style="${scoreStyle()}">${score || ''}</span>`;
-                                return `<div class="bracket-match" style="${matchStyle(left, top, width, height)}">${side === 'right' ? scoreHtml + nameHtml : nameHtml + scoreHtml}</div>`;
-                            }
-
-                            function renderPlacementMatch(left, top, width, name, score, label, color) {
-                                return `<div class="bracket-match" style="position: absolute; left: ${left}px; top: ${top}px; width: ${width}px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; ${placementMinHeight} background: rgba(11, 61, 46, 0.55); border: 2px solid ${color}; border-radius: var(--radius-sm); padding: 4px 6px; box-shadow: 0 0 10px ${color}; z-index: 1; text-align: center;"><span style="font-size: 0.7rem; color: ${color}; text-transform: uppercase; font-weight: bold;">${label}</span><span style="font-weight: bold; min-width: 0; ${pairNameStyle}">${formatBracketName(name)}</span><span style="font-weight: bold; color: ${color};">${score || ''}</span></div>`;
-                            }
-
-                            let bracketHtml = `<div style="margin-bottom: 2rem; overflow-x: auto; padding: 0.5rem;"><h4 style="color: var(--accent-gold); margin-bottom: 1rem; text-transform: uppercase;">${catName}</h4>`;
-                            bracketHtml += '<div style="position: relative; width: 1200px; height: 450px; margin: 0 auto;">';
-
-                            // SVG connectors
-                            bracketHtml += `
-                            <svg viewBox="0 0 1200 450" preserveAspectRatio="xMidYMid meet" style="position:absolute; inset:0; width:100%; height:100%;">
-                                <g stroke="rgba(197, 161, 59, 0.22)" stroke-width="2" fill="none">
-                                    <!-- Left: Row 1 to Row 2 -->
-                                    <path d="M200 30 H220 V110 M200 110 H220 M220 70 H240" />
-                                    <path d="M200 220 H220 V300 M200 300 H220 M220 260 H240" />
-                                    <!-- Left: Row 2 to Row 3 -->
-                                    <path d="M400 70 H420 V260 M400 260 H420 M420 100 H440" />
-                                    <!-- Right: Row 1 to Row 2 -->
-                                    <path d="M1000 30 H980 V110 M1000 110 H980 M980 70 H960" />
-                                    <path d="M1000 220 H980 V300 M1000 300 H980 M980 260 H960" />
-                                    <!-- Right: Row 2 to Row 3 -->
-                                    <path d="M800 70 H780 V260 M800 260 H780 M780 100 H760" />
-                                    <!-- Final match horizontal connector -->
-                                    <path d="M580 100 H620" />
-                                    <!-- 3rd place match horizontal connector -->
-                                    <path d="M580 220 H620" />
-                                    <!-- Semi-finals to 3rd place match connectors -->
-                                    <path d="M580 115 H580 V205" />
-                                    <path d="M620 115 H620 V205" />
-                                </g>
-                            </svg>`;
-
-                            // Left side first round (position absolute, exact coordinates)
-                            bracketHtml += renderMatch(20, 15, 180, firstRoundHeight, r1p1, r1p1s);
-                            bracketHtml += renderMatch(20, 95, 180, firstRoundHeight, r1p2, r1p2s);
-                            bracketHtml += renderMatch(20, 205, 180, firstRoundHeight, r1p3, r1p3s);
-                            bracketHtml += renderMatch(20, 285, 180, firstRoundHeight, r1p4, r1p4s);
-
-                            // Left quarter finals
-                            bracketHtml += renderMatch(240, qfTop1, 160, winnerNodeHeight, qf1, qf1s);
-                            bracketHtml += renderMatch(240, qfTop2, 160, winnerNodeHeight, qf2, qf2s);
-
-                            // Semi finals (FINAL MATCH)
-                            const isSf1Winner = sf1 === winner;
-                            const isSf2Winner = sf2 === winner;
-                            const isSf1FinalLoser = sf1 === finalLoser;
-                            const isSf2FinalLoser = sf2 === finalLoser;
-
-                            // Left semi-final box (could be winner or 2nd)
-                            if (isSf1Winner) {
-                                bracketHtml += renderPlacementMatch(440, placementTop, 140, sf1, sf1s, 'WINNER', '#FFD700');
-                            } else if (isSf1FinalLoser) {
-                                bracketHtml += renderPlacementMatch(440, placementTop, 140, sf1, sf1s, '2ND PLACE', '#C0C0C0');
-                            } else {
-                                bracketHtml += renderMatch(440, sfTop, 140, winnerNodeHeight, sf1, sf1s);
-                            }
-
-                            // Right semi-final box (could be winner or 2nd)
-                            if (isSf2Winner) {
-                                bracketHtml += renderPlacementMatch(620, placementTop, 140, sf2, sf2s, 'WINNER', '#FFD700');
-                            } else if (isSf2FinalLoser) {
-                                bracketHtml += renderPlacementMatch(620, placementTop, 140, sf2, sf2s, '2ND PLACE', '#C0C0C0');
-                            } else {
-                                bracketHtml += renderMatch(620, sfTop, 140, winnerNodeHeight, sf2, sf2s, 'right');
-                            }
-
-                            // FINAL label
-                            bracketHtml += `<div style="position:absolute; left:525px; top:40px; width:150px; text-align:center; font-size:0.75rem; color:var(--accent-gold); text-transform:uppercase; font-weight:bold;">FINAL</div>`;
-
-                            // 3RD & 4TH label
-                            bracketHtml += `<div style="position:absolute; left:525px; top:160px; width:150px; text-align:center; font-size:0.75rem; color:#CD7F32; text-transform:uppercase; font-weight:bold;">3RD & 4TH</div>`;
-
-                            // 3rd Place Match boxes
-                            const is3p1Winner = thirdPlaceP1 === thirdPlaceWinner;
-                            const is3p2Winner = thirdPlaceP2 === thirdPlaceWinner;
-                            if (thirdPlaceP1) {
-                                if (is3p1Winner) {
-                                    bracketHtml += renderPlacementMatch(440, thirdPlacementTop, 140, thirdPlaceP1, thirdPlaceP1Score, '3RD PLACE', '#CD7F32');
-                                } else {
-                                    bracketHtml += renderMatch(440, thirdPlaceTop, 140, winnerNodeHeight, thirdPlaceP1, thirdPlaceP1Score);
-                                }
-                            }
-                            if (thirdPlaceP2) {
-                                if (is3p2Winner) {
-                                    bracketHtml += renderPlacementMatch(620, thirdPlacementTop, 140, thirdPlaceP2, thirdPlaceP2Score, '3RD PLACE', '#CD7F32');
-                                } else {
-                                    bracketHtml += renderMatch(620, thirdPlaceTop, 140, winnerNodeHeight, thirdPlaceP2, thirdPlaceP2Score, 'right');
-                                }
-                            }
-
-                            // Right quarter finals
-                            bracketHtml += renderMatch(800, qfTop1, 160, winnerNodeHeight, qf3, qf3s, 'right');
-                            bracketHtml += renderMatch(800, qfTop2, 160, winnerNodeHeight, qf4, qf4s, 'right');
-
-                            // Right side first round
-                            bracketHtml += renderMatch(1000, 15, 180, firstRoundHeight, r1p5, r1p5s, 'right');
-                            bracketHtml += renderMatch(1000, 95, 180, firstRoundHeight, r1p6, r1p6s, 'right');
-                            bracketHtml += renderMatch(1000, 205, 180, firstRoundHeight, r1p7, r1p7s, 'right');
-                            bracketHtml += renderMatch(1000, 285, 180, firstRoundHeight, r1p8, r1p8s, 'right');
-
-                            bracketHtml += '</div>';
-                            bracketHtml += '</div>';
-                            
-                            return bracketHtml;
-                        }
-                        
-                        // Show Men's and Women's brackets
-                        html += renderCategoryBracket('men', tournamentType === 'doubles' ? "Men's Doubles" : 'Men');
-                        html += renderCategoryBracket('women', tournamentType === 'doubles' ? "Women's Doubles" : 'Women');
-                        
-                        // Show category summary
-                        if (resultsData['men_summary'] || resultsData['women_summary']) {
-                            html += '<div class="category-stats">';
-                            
-                            if (resultsData['men_summary']) {
-                                const summary = resultsData['men_summary'];
-                                if (summary.top_180) {
-                                    html += `<div><span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Men's Most 180s</span><span>${summary.top_180.name || '—'} (${summary.top_180.value || 0})</span></div>`;
-                                }
-                                if (summary.top_closure) {
-                                    html += `<div><span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Men's Highest Closure</span><span>${summary.top_closure.name || '—'} (${summary.top_closure.value || 0})</span></div>`;
-                                }
-                            }
-                            
-                            if (resultsData['women_summary']) {
-                                const summary = resultsData['women_summary'];
-                                if (summary.top_180) {
-                                    html += `<div><span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Women's Most 180s</span><span>${summary.top_180.name || '—'} (${summary.top_180.value || 0})</span></div>`;
-                                }
-                                if (summary.top_closure) {
-                                    html += `<div><span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Women's Highest Closure</span><span>${summary.top_closure.name || '—'} (${summary.top_closure.value || 0})</span></div>`;
-                                }
-                            }
-                            
-                            html += '</div>';
-                        }
-                        
-                        resultsContent.innerHTML = html;
+                    } else if (tabsContainer) {
+                        tabsContainer.style.display = 'none';
                     }
-                } catch (e) {
-                    console.error("Error parsing results data", e);
-                    resultsContent.textContent = results || "Error loading structured results.";
+
+                    // Show first category
+                    if (firstCat && resultsContent) {
+                        showCategory(firstCat, resultsData, validCategories, resultsContent);
+                    }
+
+                    // Add Tournament-Level Stats Section! (inside try block so resultsData is defined!)
+                    const tournamentStatsContainer = document.createElement('div');
+                    tournamentStatsContainer.className = 'tournament-stats-container';
+                    tournamentStatsContainer.style.marginTop = '2rem';
+                    tournamentStatsContainer.style.padding = '1.5rem';
+                    tournamentStatsContainer.style.background = 'rgba(0,0,0,0.2)';
+                    tournamentStatsContainer.style.borderRadius = '8px';
+                    
+                    let statsHtml = '<h3 style="color: var(--accent-gold); margin-bottom:1rem; text-transform: uppercase; font-size:1.1rem;"><i class="fas fa-chart-bar"></i> Tournament Stats</h3>';
+                    statsHtml += '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:1.5rem;">';
+                    
+                    // Calculate Men's Stats
+                    const hasMenSummary = !!resultsData['men_summary'];
+                    if (hasMenSummary) {
+                        statsHtml += `
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Most 180s</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${resultsData['men_summary'].top_180.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['men_summary'].top_180.value || 0})</span></p>
+                            </div>
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Highest Closure</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${resultsData['men_summary'].top_closure.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['men_summary'].top_closure.value || 0})</span></p>
+                            </div>
+                        `;
+                    } else if (resultsData['men']) {
+                        const menStats = calculateTournamentStats(resultsData['men']);
+                        statsHtml += `
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Most 180s</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${menStats.most180s.name || '—'} <span style="color: var(--accent-gold);">(${menStats.most180s.value || 0})</span></p>
+                            </div>
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Highest Closure</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${menStats.highestClosure.name || '—'} <span style="color: var(--accent-gold);">(${menStats.highestClosure.value || 0})</span></p>
+                            </div>
+                        `;
+                    }
+                    // Calculate Women's Stats
+                    const hasWomenSummary = !!resultsData['women_summary'];
+                    if (hasWomenSummary) {
+                        statsHtml += `
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Most 180s</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${resultsData['women_summary'].top_180.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['women_summary'].top_180.value || 0})</span></p>
+                            </div>
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Highest Closure</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${resultsData['women_summary'].top_closure.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['women_summary'].top_closure.value || 0})</span></p>
+                            </div>
+                        `;
+                    } else if (resultsData['women']) {
+                        const womenStats = calculateTournamentStats(resultsData['women']);
+                        statsHtml += `
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Most 180s</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${womenStats.most180s.name || '—'} <span style="color: var(--accent-gold);">(${womenStats.most180s.value || 0})</span></p>
+                            </div>
+                            <div>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Highest Closure</h4>
+                                <p style="font-weight: bold; font-size:1rem;">${womenStats.highestClosure.name || '—'} <span style="color: var(--accent-gold);">(${womenStats.highestClosure.value || 0})</span></p>
+                            </div>
+                        `;
+                    }
+                    statsHtml += '</div>';
+                    tournamentStatsContainer.innerHTML = statsHtml;
+                    
+                    // Insert after the results content!
+                    const resultsContentEl = document.getElementById('modal-results-content');
+                    if (resultsContentEl && resultsContentEl.parentNode) {
+                        const existingStats = resultsContentEl.parentNode.querySelector('.tournament-stats-container');
+                        if (existingStats) existingStats.remove();
+                        resultsContentEl.parentNode.insertBefore(tournamentStatsContainer, resultsContentEl.nextSibling);
+                    }
+
+                } catch (err) {
+                    console.error('Error parsing results data:', err);
+                    if (resultsContent) {
+                        resultsContent.textContent = results || 'Error loading results.';
+                    }
                 }
             } else if (results) {
-                document.getElementById('modal-category-tabs').style.display = 'none';
-                resultsSection.style.display = 'block';
-                pendingSection.style.display = 'none';
-                resultsContent.textContent = results;
+                if (resultsSection) resultsSection.style.display = 'block';
+                if (pendingSection) pendingSection.style.display = 'none';
+                const tabsContainer = document.getElementById('modal-category-tabs');
+                if (tabsContainer) tabsContainer.style.display = 'none';
+                if (resultsContent) resultsContent.textContent = results;
             } else {
-                resultsSection.style.display = 'none';
-                pendingSection.style.display = 'block';
-            }
-
-            function showCategory(catId, resultsData, categories, isTrials) {
-                try {
-                    console.log('showCategory called with:', { catId, resultsData, categories, isTrials });
-                    const resultsContent = document.getElementById('modal-results-content');
-                    const players = resultsData[catId];
-                    const cat = categories[catId];
-
-                // Update tabs
-                document.querySelectorAll('.trial-tab').forEach(t => t.classList.remove('active'));
-                const activeTab = document.getElementById(`tab-${catId}`);
-                if (activeTab) activeTab.classList.add('active');
-
-                // Build results table
-                let html = `
-                    <div class="table-wrapper" style="border: none;">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th style="width: 50px;" class="text-center">POS</th>
-                                    <th>PLAYER NAME</th>
-                                    <th class="text-center" style="width: 70px;">180s</th>
-                                    <th class="text-center">HIGHEST CLOSE</th>
-                                    <th class="text-center" style="width: 70px;">PTS</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                `;
-
-                // Ensure players are sorted by position
-                const playersSorted = players.slice().sort((a,b) => (a.pos||0) - (b.pos||0));
-
-                playersSorted.forEach(p => {
-                    const isQualified = (p.pos || 0) <= cat.qual;
-                    html += `
-                        <tr class="${isQualified ? 'qualified-row' : ''}">
-                            <td class="text-center"><strong>${p.pos || ''}</strong></td>
-                            <td>
-                                <span style="font-weight: 500;">${p.name}</span>
-                                ${isQualified ? '<span class="qualified-badge">Qualified</span>' : ''}
-                            </td>
-                            <td class="text-center">${p.one_eighties || 0}</td>
-                            <td class="text-center" style="color: rgba(255,255,255,0.8); font-size: 0.8rem;">${p.closures || '—'}</td>
-                            <td class="text-center"><strong>${p.points || 0}</strong></td>
-                        </tr>
-                    `;
-                });
-
-                html += `</tbody></table></div>`;
-
-                // Compute top 180s and highest closure for this category
-                let top180 = { name: '', value: -1 };
-                let topClosure = { name: '', value: -1 };
-
-                function parseMaxClosure(closureStr) {
-                    if (!closureStr) return -1;
-                    // Extract numbers from string like "142, 135"
-                    const nums = closureStr.split(/[^0-9]+/).map(s => parseInt(s)).filter(n => !isNaN(n));
-                    return nums.length ? Math.max(...nums) : -1;
-                }
-
-                playersSorted.forEach(p => {
-                    const n180 = parseInt(p.one_eighties || 0) || 0;
-                    if (n180 > top180.value) {
-                        top180 = { name: p.name, value: n180 };
-                    }
-
-                    const maxClosure = parseMaxClosure(p.closures || '');
-                    if (maxClosure > topClosure.value) {
-                        topClosure = { name: p.name, value: maxClosure };
-                    }
-                });
-
-                // If no per-player fields were provided (all zero / -1), fall back to explicit summary keys
-                const summaryKey = `${catId}_summary`;
-                if ((top180.value <= 0 || topClosure.value <= 0) && resultsData[summaryKey]) {
-                    try {
-                        const s = resultsData[summaryKey];
-                        if (s && s.top_180) {
-                            if (s.top_180.name && (s.top_180.value !== undefined)) {
-                                top180 = { name: s.top_180.name, value: s.top_180.value };
-                            }
-                        }
-                        if (s && s.top_closure) {
-                            if (s.top_closure.name && (s.top_closure.value !== undefined)) {
-                                topClosure = { name: s.top_closure.name, value: s.top_closure.value };
-                            }
-                        }
-                    } catch (e) {
-                        console.warn('Error reading summary for', summaryKey, e);
-                    }
-                }
-
-                // Tournament bracket rendering - only for Standard (non-Trials) tournaments
-                let bracketHtml = '';
-                const bracket = resultsData[`${catId}_bracket`];
-                if (isTrials !== 'true' && (playersSorted.length >= 2 || bracket)) {
-                    bracketHtml += '<div class="bracket">';
-                    
-                    // Left side first round
-                    bracketHtml += '<div class="bracket-column">';
-                    const r1p1 = bracket?.r1_p1_name || (playersSorted[0]?.name);
-                    const r1p2 = bracket?.r1_p2_name || (playersSorted[1]?.name);
-                    const r1p3 = bracket?.r1_p3_name || (playersSorted[2]?.name);
-                    const r1p4 = bracket?.r1_p4_name || (playersSorted[3]?.name);
-                    const r1p5 = bracket?.r1_p5_name || (playersSorted[4]?.name);
-                    const r1p6 = bracket?.r1_p6_name || (playersSorted[5]?.name);
-                    const r1p7 = bracket?.r1_p7_name || (playersSorted[6]?.name);
-                    const r1p8 = bracket?.r1_p8_name || (playersSorted[7]?.name);
-                    
-                    if (r1p1 || r1p2) {
-                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p1)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p2)}</span></div>`;
-                    }
-                    if (r1p3 || r1p4) {
-                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p3)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p4)}</span></div>`;
-                    }
-                    bracketHtml += '</div>';
-                    
-                    // Left quarter finals
-                    bracketHtml += '<div class="bracket-column">';
-                    bracketHtml += '<div class="bracket-label">QF1 Winner</div>';
-                    const qf1 = bracket?.r2_m1_name || (playersSorted[0]?.name);
-                    if (qf1) {
-                        bracketHtml += `<div class="bracket-match"><span>${qf1}</span></div>`;
-                    }
-                    bracketHtml += '<div class="bracket-label">QF2 Winner</div>';
-                    const qf2 = bracket?.r2_m2_name || (playersSorted[2]?.name);
-                    if (qf2) {
-                        bracketHtml += `<div class="bracket-match"><span>${qf2}</span></div>`;
-                    }
-                    bracketHtml += '</div>';
-                    
-                    // Semi finals and final
-                    bracketHtml += '<div class="bracket-column">';
-                    bracketHtml += '<div class="bracket-label">SF1 Winner</div>';
-                    const sf1 = bracket?.r3_s1_name || qf1;
-                    if (sf1) {
-                        bracketHtml += `<div class="bracket-match"><span>${sf1}</span></div>`;
-                    }
-                    // Final / Winner box
-                    const winner = bracket?.final_p1_name || (playersSorted[0]?.name);
-                    bracketHtml += '<div class="bracket-match" style="border-color: var(--accent-gold); box-shadow: 0 0 10px var(--accent-gold);">';
-                    bracketHtml += '<div style="text-align:center; width:100%;"><div style="font-size:0.7rem; color:var(--accent-gold); text-transform:uppercase; font-weight:bold;">Winner</div>';
-                    bracketHtml += `<div style="margin-top:4px;">${winner || '—'}</div></div>`;
-                    bracketHtml += '</div>';
-                    bracketHtml += '<div class="bracket-label">SF2 Winner</div>';
-                    const sf2 = bracket?.r3_s2_name || (playersSorted[4]?.name);
-                    if (sf2) {
-                        bracketHtml += `<div class="bracket-match"><span>${sf2}</span></div>`;
-                    }
-                    bracketHtml += '</div>';
-                    
-                    // Right quarter finals
-                    bracketHtml += '<div class="bracket-column">';
-                    bracketHtml += '<div class="bracket-label">QF3 Winner</div>';
-                    const qf3 = bracket?.r2_m3_name || (playersSorted[4]?.name);
-                    if (qf3) {
-                        bracketHtml += `<div class="bracket-match"><span>${qf3}</span></div>`;
-                    }
-                    bracketHtml += '<div class="bracket-label">QF4 Winner</div>';
-                    const qf4 = bracket?.r2_m4_name || (playersSorted[6]?.name);
-                    if (qf4) {
-                        bracketHtml += `<div class="bracket-match"><span>${qf4}</span></div>`;
-                    }
-                    bracketHtml += '</div>';
-                    
-                    // Right side first round
-                    bracketHtml += '<div class="bracket-column">';
-                    if (r1p5 || r1p6) {
-                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p5)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p6)}</span></div>`;
-                    }
-                    if (r1p7 || r1p8) {
-                        bracketHtml += `<div class="bracket-match"><span>${formatBracketName(r1p7)}</span><span style="opacity:0.6">vs</span><span>${formatBracketName(r1p8)}</span></div>`;
-                    }
-                    bracketHtml += '</div>';
-                    
-                    bracketHtml += '</div>';
-                }
-
-                // Category-level stats display
-                const statsHtml = `
-                    <div class="category-stats">
-                        <div>
-                            <span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Most 180s</span>
-                            <span>${top180.value >= 0 ? top180.name + ' (' + top180.value + ')' : '—'}</span>
-                        </div>
-                        <div>
-                            <span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Highest Closure</span>
-                            <span>${topClosure.value >= 0 ? topClosure.name + ' (' + topClosure.value + ')' : '—'}</span>
-                        </div>
-                    </div>
-                `;
-
-                resultsContent.innerHTML = html + bracketHtml + (isTrials === 'true' ? '' : statsHtml);
-                } catch (e) {
-                    console.error('Error in showCategory:', e);
-                    resultsContent.textContent = "Error loading results for this category: " + e.message;
-                }
+                if (resultsSection) resultsSection.style.display = 'none';
+                if (pendingSection) pendingSection.style.display = 'block';
             }
             
-            const desc = data.description.trim();
-            const descSection = document.getElementById('modal-description-section');
-            if (desc) {
-                descSection.style.display = 'block';
-                document.getElementById('modal-description').textContent = desc;
-            } else {
-                descSection.style.display = 'none';
+            // Finally, show modal
+            if (modal) {
+                modal.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
             }
-            
-            modal.style.display = 'flex';
-            document.body.style.overflow = 'hidden'; 
         });
     });
-    
-    function closeModal() {
-        modal.style.display = 'none';
-        document.body.style.overflow = 'auto';
-    }
-    
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (modal) modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeModal();
-    });
-    
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
-    });
 
-    // Countdown logic
+    // Helper function to show a category
+    function showCategory(catId, resultsData, categories, resultsContent) {
+        if (!resultsContent) {
+            resultsContent = document.getElementById('modal-results-content');
+        }
+        if (!resultsContent) return;
+
+        const cat = categories[catId];
+        if (!cat) return;
+
+        // Update tabs
+        document.querySelectorAll('.trial-tab').forEach(function(tab) {
+            tab.classList.remove('active');
+        });
+        const activeTab = document.getElementById('tab-' + catId);
+        if (activeTab) activeTab.classList.add('active');
+
+        if (cat.type === 'bracket') {
+            renderBracket(cat, resultsData[catId + '_bracket'], resultsContent);
+        } else {
+            renderTable(catId, cat, resultsData[catId], resultsContent, resultsData);
+        }
+    }
+
+    function renderBracket(cat, bracket, container) {
+        if (!bracket) {
+            container.innerHTML = '<div style="padding: 2rem; text-align: center; color: rgba(255,255,255,0.6);">No bracket results available.</div>';
+            return;
+        }
+
+        function formatName(name) {
+            if (!name) return '—';
+            return String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        function getPairName(bracketKey) {
+            const name1 = bracket[bracketKey + '_name1'] || '';
+            const name2 = bracket[bracketKey + '_name2'] || '';
+            const singleName = bracket[bracketKey + '_name'] || '';
+            if (name1 && name2) return formatName(name1 + ' & ' + name2);
+            if (name1) return formatName(name1);
+            if (name2) return formatName(name2);
+            if (singleName) return formatName(singleName);
+            return '—';
+        }
+
+        const isDoubles = cat.fullName.toLowerCase().includes('doubles') || bracket.r1_p1_name1;
+        const firstRoundHeight = isDoubles ? '70px' : '60px';
+        const winnerHeight = isDoubles ? '60px' : '50px';
+
+        let html = '<div class="bracket-container-wrapper"><h4 style="color: var(--accent-gold); margin-bottom: 1rem; text-transform: uppercase;">' + cat.fullName + '</h4>';
+        html += '<div class="bracket-container">';
+
+        // SVG connectors
+        html += '<svg viewBox="0 0 1400 480" preserveAspectRatio="xMidYMid meet" style="position:absolute; inset:0; width:100%; height:100%;">';
+        html += '<g stroke="rgba(197, 161, 59, 0.22)" stroke-width="2" fill="none">';
+        html += '<path d="M240 30 H260 V110 M240 110 H260 M260 70 H280" />';
+        html += '<path d="M240 240 H260 V320 M240 320 H260 M260 280 H280" />';
+        html += '<path d="M480 70 H500 V280 M480 280 H500 M500 100 H520" />';
+        html += '<path d="M1160 30 H1140 V110 M1160 110 H1140 M1140 70 H1120" />';
+        html += '<path d="M1160 240 H1140 V320 M1160 320 H1140 M1140 280 H1120" />';
+        html += '<path d="M920 70 H900 V280 M920 280 H900 M900 100 H880" />';
+        html += '<path d="M680 100 H720" />';
+        html += '<path d="M680 220 H720" />';
+        html += '<path d="M680 115 H680 V205" />';
+        html += '<path d="M720 115 H720 V205" />';
+        html += '</g></svg>';
+
+        function renderMatch(left, top, width, height, name, score, side) {
+            const nameHtml = '<span style="flex:1; min-width:0; max-width:100%; white-space:normal; word-wrap:break-word; overflow-wrap:anywhere; font-size:0.8rem;' + (side === 'right' ? ' text-align:right;' : '') + '">' + name + '</span>';
+            const scoreHtml = '<span style="font-weight:bold; color: var(--accent-gold); width:32px; flex:0 0 32px; text-align:center;">' + (score || '') + '</span>';
+            const style = 'position:absolute; left:' + left + 'px; top:' + top + 'px; width:' + width + 'px; display:flex; align-items:center; gap:6px; height:' + height + '; background: rgba(11, 61, 46, 0.55); border:1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 2px 6px; box-shadow: var(--shadow-sm); z-index:1;';
+            return '<div class="bracket-match" style="' + style + '">' + (side === 'right' ? scoreHtml + nameHtml : nameHtml + scoreHtml) + '</div>';
+        }
+
+        function renderPlacement(left, top, width, name, score, label, color) {
+            const style = 'position:absolute; left:' + left + 'px; top:' + top + 'px; width:' + width + 'px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; background: rgba(11, 61, 46, 0.55); border:2px solid ' + color + '; border-radius: var(--radius-sm); padding:4px 6px; box-shadow: 0 0 10px ' + color + '; z-index:1; text-align:center;';
+            return '<div class="bracket-match" style="' + style + '"><span style="font-size:0.7rem; color:' + color + '; text-transform:uppercase; font-weight:bold;">' + label + '</span><span style="font-weight:bold; min-width:0; font-size:0.85rem;">' + name + '</span><span style="font-weight:bold; color:' + color + ';">' + (score || '') + '</span></div>';
+        }
+
+        // Left first round
+        html += renderMatch(20, 10, 220, firstRoundHeight, getPairName('r1_p1'), bracket.r1_p1_score);
+        html += renderMatch(20, 90, 220, firstRoundHeight, getPairName('r1_p2'), bracket.r1_p2_score);
+        html += renderMatch(20, 220, 220, firstRoundHeight, getPairName('r1_p3'), bracket.r1_p3_score);
+        html += renderMatch(20, 300, 220, firstRoundHeight, getPairName('r1_p4'), bracket.r1_p4_score);
+
+        // Left QF
+        html += renderMatch(280, 50, 200, winnerHeight, getPairName('r2_m1'), bracket.r2_m1_score);
+        html += renderMatch(280, 260, 200, winnerHeight, getPairName('r2_m2'), bracket.r2_m2_score);
+
+        // Determine winner and finalist
+        let sf1Name = getPairName('r3_s1');
+        let sf2Name = getPairName('r3_s2');
+        let winner = bracket.final_p1_name || '';
+        let finalLoser = bracket.final_p2_name || '';
+        let sf1Score = parseInt(bracket.r3_s1_score || '0');
+        let sf2Score = parseInt(bracket.r3_s2_score || '0');
+        if (sf1Score > sf2Score) {
+            winner = sf1Name;
+            finalLoser = sf2Name;
+        } else if (sf2Score > sf1Score) {
+            winner = sf2Name;
+            finalLoser = sf1Name;
+        }
+
+        // Semi-finals
+        if (sf1Name === winner) {
+            html += renderPlacement(520, 65, 160, sf1Name, bracket.r3_s1_score, 'WINNER', '#FFD700');
+        } else if (sf1Name === finalLoser) {
+            html += renderPlacement(520, 65, 160, sf1Name, bracket.r3_s1_score, '2ND PLACE', '#C0C0C0');
+        } else {
+            html += renderMatch(520, 80, 160, winnerHeight, sf1Name, bracket.r3_s1_score);
+        }
+
+        if (sf2Name === winner) {
+            html += renderPlacement(720, 65, 160, sf2Name, bracket.r3_s2_score, 'WINNER', '#FFD700');
+        } else if (sf2Name === finalLoser) {
+            html += renderPlacement(720, 65, 160, sf2Name, bracket.r3_s2_score, '2ND PLACE', '#C0C0C0');
+        } else {
+            html += renderMatch(720, 80, 160, winnerHeight, sf2Name, bracket.r3_s2_score, 'right');
+        }
+
+        // Labels
+        html += '<div style="position:absolute; left:630px; top:35px; width:150px; text-align:center; font-size:0.75rem; color:var(--accent-gold); text-transform:uppercase; font-weight:bold;">FINAL</div>';
+        html += '<div style="position:absolute; left:630px; top:155px; width:150px; text-align:center; font-size:0.75rem; color:#CD7F32; text-transform:uppercase; font-weight:bold;">3RD & 4TH</div>';
+
+        // 3rd place
+        let tp1Name = getPairName('third_place_p1');
+        let tp2Name = getPairName('third_place_p2');
+        let thirdWinner = bracket.third_place_winner || '';
+        let tp1Score = parseInt(bracket.third_place_p1_score || '0');
+        let tp2Score = parseInt(bracket.third_place_p2_score || '0');
+        if (tp1Score > tp2Score) thirdWinner = tp1Name;
+        else if (tp2Score > tp1Score) thirdWinner = tp2Name;
+
+        if (tp1Name !== '—') {
+            if (tp1Name === thirdWinner) {
+                html += renderPlacement(520, 205, 160, tp1Name, bracket.third_place_p1_score, '3RD PLACE', '#CD7F32');
+            } else {
+                html += renderMatch(520, 220, 160, winnerHeight, tp1Name, bracket.third_place_p1_score);
+            }
+        }
+        if (tp2Name !== '—') {
+            if (tp2Name === thirdWinner) {
+                html += renderPlacement(720, 205, 160, tp2Name, bracket.third_place_p2_score, '3RD PLACE', '#CD7F32');
+            } else {
+                html += renderMatch(720, 220, 160, winnerHeight, tp2Name, bracket.third_place_p2_score, 'right');
+            }
+        }
+
+        // Right QF
+        html += renderMatch(920, 50, 200, winnerHeight, getPairName('r2_m3'), bracket.r2_m3_score, 'right');
+        html += renderMatch(920, 260, 200, winnerHeight, getPairName('r2_m4'), bracket.r2_m4_score, 'right');
+
+        // Right first round
+        html += renderMatch(1160, 10, 220, firstRoundHeight, getPairName('r1_p5'), bracket.r1_p5_score, 'right');
+        html += renderMatch(1160, 90, 220, firstRoundHeight, getPairName('r1_p6'), bracket.r1_p6_score, 'right');
+        html += renderMatch(1160, 220, 220, firstRoundHeight, getPairName('r1_p7'), bracket.r1_p7_score, 'right');
+        html += renderMatch(1160, 300, 220, firstRoundHeight, getPairName('r1_p8'), bracket.r1_p8_score, 'right');
+
+        html += '</div></div>';
+        container.innerHTML = html;
+    }
+
+    function renderTable(catId, cat, players, container, resultsData) {
+        if (!players || players.length === 0) {
+            container.innerHTML = '<div style="padding: 2rem; text-align: center; color: rgba(255,255,255,0.6);">No results available.</div>';
+            return;
+        }
+
+        const playersSorted = players.slice().sort(function(a, b) {
+            return (a.pos || 0) - (b.pos || 0);
+        });
+
+        const isDoubles = cat.fullName.toLowerCase().includes('doubles') || (players[0] && players[0].name1);
+        const badgeClass = cat.badgeText ? 'exceptional-badge' : 'qualified-badge';
+        const rowClass = cat.badgeText ? 'exceptional-row' : 'qualified-row';
+
+        let html = '<h4 style="color: var(--accent-gold); margin-bottom: 1rem; text-transform: uppercase;">' + cat.fullName + '</h4>';
+        html += '<div class="table-wrapper" style="border: none;"><table class="data-table"><thead><tr><th style="width:50px;" class="text-center">POS</th>';
+        if (isDoubles) {
+            html += '<th>PLAYER 1</th><th>PLAYER 2</th>';
+        } else {
+            html += '<th>PLAYER NAME</th>';
+        }
+        html += '<th class="text-center" style="width:70px;">180s</th><th class="text-center">HIGHEST CLOSE</th><th class="text-center" style="width:70px;">PTS</th></tr></thead><tbody>';
+
+        playersSorted.forEach(function(p) {
+            const isHighlighted = (p.pos || 0) <= cat.qual;
+            html += '<tr class="' + (isHighlighted ? rowClass : '') + '">';
+            html += '<td class="text-center"><strong>' + (p.pos || '') + '</strong></td>';
+            
+            if (isDoubles) {
+                html += '<td><span style="font-weight:500;">' + (p.name1 || '—') + '</span></td>';
+                html += '<td><span style="font-weight:500;">' + (p.name2 || '—') + '</span></td>';
+            } else {
+                html += '<td><span style="font-weight:500;">' + (p.name || '—') + '</span>';
+            }
+            
+            html += '<td class="text-center">' + (p.one_eighties || 0) + '</td>';
+            html += '<td class="text-center" style="color: rgba(255,255,255,0.8); font-size:0.8rem;">' + (p.closures || '—') + '</td>';
+            html += '<td class="text-center"><strong>' + (p.points || 0) + '</strong></td></tr>';
+        });
+
+        html += '</tbody></table></div>';
+
+        // Stats
+        let top180 = { name: '', value: -1 };
+        let topClosure = { name: '', value: -1 };
+
+        playersSorted.forEach(function(p) {
+            const n180 = parseInt(p.one_eighties || '0') || 0;
+            if (n180 > top180.value) {
+                top180 = { name: p.name, value: n180 };
+            }
+
+            let maxC = -1;
+            if (p.closures) {
+                const nums = p.closures.split(/[^0-9]+/).map(function(s) { return parseInt(s); }).filter(function(n) { return !isNaN(n); });
+                if (nums.length > 0) {
+                    maxC = Math.max.apply(Math, nums);
+                }
+            }
+            if (maxC > topClosure.value) {
+                topClosure = { name: p.name, value: maxC };
+            }
+        });
+
+        // Check summary
+        const summaryKey = catId + '_summary';
+        if ((top180.value <= 0 || topClosure.value <= 0) && resultsData[summaryKey]) {
+            const s = resultsData[summaryKey];
+            if (s && s.top_180 && s.top_180.name && s.top_180.value !== undefined) {
+                top180 = s.top_180;
+            }
+            if (s && s.top_closure && s.top_closure.name && s.top_closure.value !== undefined) {
+                topClosure = s.top_closure;
+            }
+        }
+
+        html += '<div class="category-stats"><div><span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Most 180s</span>';
+        html += '<span>' + (top180.value >= 0 ? top180.name + ' (' + top180.value + ')' : '—') + '</span></div>';
+        html += '<div><span style="opacity:0.7; font-size:0.85rem; text-transform:uppercase;">Highest Closure</span>';
+        html += '<span>' + (topClosure.value >= 0 ? topClosure.name + ' (' + topClosure.value + ')' : '—') + '</span></div></div>';
+
+        container.innerHTML = html;
+    }
+
+    // Helper function to calculate most 180s and highest closure for a category!
+    function calculateTournamentStats(playersArray) {
+        let most180s = { name: '', value: -1 };
+        let highestClosure = { name: '', value: -1 };
+
+        if (!playersArray || playersArray.length === 0) {
+            return { most180s, highestClosure };
+        }
+
+        playersArray.forEach(player => {
+            // Calculate most 180s
+            const player180s = parseInt(player.one_eighties || '0') || 0;
+            if (player180s > most180s.value) {
+                most180s = { name: player.name || '—', value: player180s };
+            }
+
+            // Calculate highest closure
+            let playerMaxClosure = -1;
+            if (player.closures) {
+                // Parse closures string to find max number
+                const nums = player.closures.split(/[^0-9]+/).map(s => parseInt(s)).filter(n => !isNaN(n));
+                if (nums.length > 0) {
+                    playerMaxClosure = Math.max(...nums);
+                }
+            }
+            if (playerMaxClosure > highestClosure.value) {
+                highestClosure = { name: player.name || '—', value: playerMaxClosure };
+            }
+        });
+
+        return { most180s, highestClosure };
+    }
+
+    // Countdown
     const countdowns = document.querySelectorAll('.countdown');
-    
     function updateCountdowns() {
-        countdowns.forEach(container => {
+        countdowns.forEach(function(container) {
             const targetDate = new Date(container.dataset.target).getTime();
             const now = new Date().getTime();
             const distance = targetDate - now;
-
             if (distance < 0) {
                 container.innerHTML = '<div class="countdown-finished">Tournament in Progress</div>';
                 return;
             }
-
             const days = Math.floor(distance / (1000 * 60 * 60 * 24));
             const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
             const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
             const seconds = Math.floor((distance % (1000 * 60)) / 1000);
-
-            container.querySelector('.days').textContent = days.toString().padStart(2, '0');
-            container.querySelector('.hours').textContent = hours.toString().padStart(2, '0');
-            container.querySelector('.minutes').textContent = minutes.toString().padStart(2, '0');
-            container.querySelector('.seconds').textContent = seconds.toString().padStart(2, '0');
+            container.querySelector('.days').textContent = String(days).padStart(2, '0');
+            container.querySelector('.hours').textContent = String(hours).padStart(2, '0');
+            container.querySelector('.minutes').textContent = String(minutes).padStart(2, '0');
+            container.querySelector('.seconds').textContent = String(seconds).padStart(2, '0');
         });
     }
-
     if (countdowns.length > 0) {
         updateCountdowns();
         setInterval(updateCountdowns, 1000);

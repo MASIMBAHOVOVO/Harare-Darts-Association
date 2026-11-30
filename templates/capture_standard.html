@@ -124,10 +124,17 @@
 <section class="section">
     <div class="container">
         <form method="POST" id="standard-form">
+            {% if tournament.tournament_type == 'veterans_youth' %}
+            {% set categories = [
+            ('men', 'FINAL RESULTS FOR YOUTH', 8),
+            ('women', 'FINAL RESULTS FOR VETERANS', 6)
+            ] %}
+            {% else %}
             {% set categories = [
             ('men', 'FINAL RESULTS FOR MEN', 8),
             ('women', 'FINAL RESULTS FOR WOMEN', 6)
             ] %}
+            {% endif %}
 
             {% for cat_id, cat_name, qual_count in categories %}
             <div class="dashboard-card" style="margin-bottom: 2rem;" data-category="{{ cat_id }}">

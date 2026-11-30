@@ -632,6 +632,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     const resultsData = JSON.parse(resultsDataStr);
                     const isTrials = data.isTrials === 'true';
                     const tournamentType = data.tournamentType || 'standard';
+                    const isVeteransYouth = tournamentType === 'veterans_youth';
+                    const menCategoryName = isVeteransYouth ? 'YOUTH' : 'MEN';
+                    const womenCategoryName = isVeteransYouth ? 'VETERANS' : 'WOMEN';
+                    const menStatsName = isVeteransYouth ? 'Youth' : "Men's";
+                    const womenStatsName = isVeteransYouth ? 'Veterans' : "Women's";
                     const tabsContainer = document.getElementById('modal-category-tabs');
 
                     // Determine categories: if table data exists, show as table; else show bracket if exists
@@ -654,15 +659,15 @@ document.addEventListener('DOMContentLoaded', function() {
                         // Men: prioritize bracket if exists, else table
                         if (hasMenBracket) {
                             categories['men'] = {
-                                name: 'MEN',
-                                fullName: tournamentType === 'doubles' ? "Men's Doubles" : "MEN'S BRACKET RESULTS",
+                                name: menCategoryName,
+                                fullName: tournamentType === 'doubles' ? "Men's Doubles" : `${menCategoryName} BRACKET RESULTS`,
                                 qual: 0,
                                 type: 'bracket'
                             };
                         } else if (hasMenTable) {
                             categories['men'] = {
-                                name: 'MEN',
-                                fullName: "MEN'S ROUND ROBIN RESULTS",
+                                name: menCategoryName,
+                                fullName: `${menCategoryName} ROUND ROBIN RESULTS`,
                                 qual: 8,
                                 type: 'table'
                             };
@@ -671,15 +676,15 @@ document.addEventListener('DOMContentLoaded', function() {
                         // Women: prioritize bracket if exists, else table
                         if (hasWomenBracket) {
                             categories['women'] = {
-                                name: 'WOMEN',
-                                fullName: tournamentType === 'doubles' ? "Women's Doubles" : "WOMEN'S BRACKET RESULTS",
+                                name: womenCategoryName,
+                                fullName: tournamentType === 'doubles' ? "Women's Doubles" : `${womenCategoryName} BRACKET RESULTS`,
                                 qual: 0,
                                 type: 'bracket'
                             };
                         } else if (hasWomenTable) {
                             categories['women'] = {
-                                name: 'WOMEN',
-                                fullName: "WOMEN'S ROUND ROBIN RESULTS",
+                                name: womenCategoryName,
+                                fullName: `${womenCategoryName} ROUND ROBIN RESULTS`,
                                 qual: 4,
                                 type: 'table',
                                 badgeText: 'Exceptional Performance'
@@ -734,16 +739,16 @@ document.addEventListener('DOMContentLoaded', function() {
                     let statsHtml = '<h3 style="color: var(--accent-gold); margin-bottom:1rem; text-transform: uppercase; font-size:1.1rem;"><i class="fas fa-chart-bar"></i> Tournament Stats</h3>';
                     statsHtml += '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:1.5rem;">';
                     
-                    // Calculate Men's Stats
+                    // Calculate first category stats
                     const hasMenSummary = !!resultsData['men_summary'];
                     if (hasMenSummary) {
                         statsHtml += `
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Most 180s</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${menStatsName} Most 180s</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${resultsData['men_summary'].top_180.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['men_summary'].top_180.value || 0})</span></p>
                             </div>
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Highest Closure</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${menStatsName} Highest Closure</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${resultsData['men_summary'].top_closure.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['men_summary'].top_closure.value || 0})</span></p>
                             </div>
                         `;
@@ -751,25 +756,25 @@ document.addEventListener('DOMContentLoaded', function() {
                         const menStats = calculateTournamentStats(resultsData['men']);
                         statsHtml += `
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Most 180s</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${menStatsName} Most 180s</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${menStats.most180s.name || '—'} <span style="color: var(--accent-gold);">(${menStats.most180s.value || 0})</span></p>
                             </div>
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Men's Highest Closure</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${menStatsName} Highest Closure</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${menStats.highestClosure.name || '—'} <span style="color: var(--accent-gold);">(${menStats.highestClosure.value || 0})</span></p>
                             </div>
                         `;
                     }
-                    // Calculate Women's Stats
+                    // Calculate second category stats
                     const hasWomenSummary = !!resultsData['women_summary'];
                     if (hasWomenSummary) {
                         statsHtml += `
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Most 180s</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${womenStatsName} Most 180s</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${resultsData['women_summary'].top_180.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['women_summary'].top_180.value || 0})</span></p>
                             </div>
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Highest Closure</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${womenStatsName} Highest Closure</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${resultsData['women_summary'].top_closure.name || '—'} <span style="color: var(--accent-gold);">(${resultsData['women_summary'].top_closure.value || 0})</span></p>
                             </div>
                         `;
@@ -777,11 +782,11 @@ document.addEventListener('DOMContentLoaded', function() {
                         const womenStats = calculateTournamentStats(resultsData['women']);
                         statsHtml += `
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Most 180s</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${womenStatsName} Most 180s</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${womenStats.most180s.name || '—'} <span style="color: var(--accent-gold);">(${womenStats.most180s.value || 0})</span></p>
                             </div>
                             <div>
-                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">Women's Highest Closure</h4>
+                                <h4 style="color: rgba(255,255,255,0.6); font-size:0.85rem; text-transform: uppercase; margin-bottom:0.5rem;">${womenStatsName} Highest Closure</h4>
                                 <p style="font-weight: bold; font-size:1rem;">${womenStats.highestClosure.name || '—'} <span style="color: var(--accent-gold);">(${womenStats.highestClosure.value || 0})</span></p>
                             </div>
                         `;

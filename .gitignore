@@ -54,3 +54,4 @@ player_list*.txt
 # Flask
 instance/
 .webassets-cache
+.vercel
